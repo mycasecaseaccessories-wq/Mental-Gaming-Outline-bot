@@ -16,34 +16,77 @@ def init_db():
     with get_conn() as conn:
         conn.executescript("""
         CREATE TABLE IF NOT EXISTS servers (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            api_url TEXT NOT NULL,
-            cert_sha256 TEXT NOT NULL,
-            created_at TEXT DEFAULT (datetime('now'))
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            name            TEXT    NOT NULL,
+            api_url         TEXT    NOT NULL DEFAULT '',
+            cert_sha256     TEXT    NOT NULL DEFAULT '',
+            connection_type TEXT    NOT NULL DEFAULT 'api',
+            ssh_host        TEXT,
+            ssh_port        INTEGER DEFAULT 22,
+            ssh_user        TEXT,
+            ssh_password    TEXT,
+            ssh_key         TEXT,
+            created_at      TEXT    DEFAULT (datetime('now'))
         );
 
         CREATE TABLE IF NOT EXISTS keys (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            server_id INTEGER NOT NULL,
-            key_id TEXT NOT NULL,
-            name TEXT,
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            server_id     INTEGER NOT NULL,
+            key_id        TEXT    NOT NULL,
+            name          TEXT,
             data_limit_gb REAL,
-            expiry_date TEXT,
-            created_at TEXT DEFAULT (datetime('now')),
-            is_disabled INTEGER DEFAULT 0,
+            expiry_date   TEXT,
+            created_at    TEXT    DEFAULT (datetime('now')),
+            is_disabled   INTEGER DEFAULT 0,
             FOREIGN KEY (server_id) REFERENCES servers(id) ON DELETE CASCADE
         );
         """)
+    _migrate()
+
+
+def _migrate():
+    """Add new columns to existing tables if they don't exist yet."""
+    new_server_cols = [
+        ("connection_type", "TEXT NOT NULL DEFAULT 'api'"),
+        ("ssh_host",        "TEXT"),
+        ("ssh_port",        "INTEGER DEFAULT 22"),
+        ("ssh_user",        "TEXT"),
+        ("ssh_password",    "TEXT"),
+        ("ssh_key",         "TEXT"),
+    ]
+    conn = get_conn()
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(servers)")}
+    for col, definition in new_server_cols:
+        if col not in existing:
+            try:
+                conn.execute(f"ALTER TABLE servers ADD COLUMN {col} {definition}")
+                conn.commit()
+            except Exception:
+                pass
+    conn.close()
 
 
 # ── Servers ────────────────────────────────────────────────────────────────
 
-def add_server(name: str, api_url: str, cert_sha256: str) -> int:
+def add_server(
+    name: str,
+    api_url: str,
+    cert_sha256: str,
+    connection_type: str = "api",
+    ssh_host: str | None = None,
+    ssh_port: int = 22,
+    ssh_user: str | None = None,
+    ssh_password: str | None = None,
+    ssh_key: str | None = None,
+) -> int:
     with get_conn() as conn:
         cur = conn.execute(
-            "INSERT INTO servers (name, api_url, cert_sha256) VALUES (?, ?, ?)",
-            (name, api_url, cert_sha256),
+            """INSERT INTO servers
+               (name, api_url, cert_sha256, connection_type,
+                ssh_host, ssh_port, ssh_user, ssh_password, ssh_key)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (name, api_url, cert_sha256, connection_type,
+             ssh_host, ssh_port, ssh_user, ssh_password, ssh_key),
         )
         return cur.lastrowid
 
@@ -116,7 +159,7 @@ def set_key_disabled(server_id: int, key_id: str, disabled: bool):
 
 
 def get_all_tracked_keys():
-    """Return keys that have an expiry date or data limit — used by scheduler."""
+    """Keys with expiry or data limit — used by scheduler."""
     with get_conn() as conn:
         return conn.execute(
             """SELECT k.*, s.api_url, s.cert_sha256

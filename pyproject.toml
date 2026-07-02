@@ -7,5 +7,6 @@ dependencies = [
     "apscheduler==3.11.0",
     "flask==3.1.1",
     "outline-vpn-api>=6.6.1",
+    "paramiko>=5.0.0",
     "pytelegrambotapi==4.23.0",
 ]

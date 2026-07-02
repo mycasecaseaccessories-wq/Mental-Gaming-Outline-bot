@@ -1,4 +1,4 @@
-"""Entry point: starts Flask keep-alive server and Telegram bot polling."""
+"""Entry point: language init → Flask keep-alive → bot polling."""
 import logging
 import sys
 import threading
@@ -8,7 +8,9 @@ from flask import Flask
 
 import database as db
 import handlers
+import messages as M
 import scheduler as sched
+import settings_store as ss
 from config import ADMIN_USER_ID, BOT_TOKEN, CHECK_INTERVAL_MINUTES, FLASK_PORT
 
 # ── Logging ────────────────────────────────────────────────────────────────
@@ -47,22 +49,25 @@ def run_flask():
 
 # ── Bot setup ──────────────────────────────────────────────────────────────
 def main():
-    logger.info("Initializing database...")
+    # Restore saved language preference
+    lang = ss.get_lang()
+    M.set_lang(lang)
+    logger.info(f"Language: {lang}")
+
+    logger.info("Initializing database…")
     db.init_db()
 
     logger.info(f"Starting bot for admin: {ADMIN_USER_ID}")
     bot = telebot.TeleBot(BOT_TOKEN, parse_mode=None)
-
     handlers.register(bot)
 
-    logger.info("Starting scheduler...")
+    logger.info("Starting scheduler…")
     sched.start_scheduler(bot, ADMIN_USER_ID, CHECK_INTERVAL_MINUTES)
 
-    logger.info(f"Starting Flask keep-alive on port {FLASK_PORT}...")
-    t = threading.Thread(target=run_flask, daemon=True)
-    t.start()
+    logger.info(f"Starting Flask keep-alive on port {FLASK_PORT}…")
+    threading.Thread(target=run_flask, daemon=True).start()
 
-    logger.info("Bot polling started. Press Ctrl+C to stop.")
+    logger.info("Bot polling started.")
     bot.infinity_polling(timeout=30, long_polling_timeout=30)
 
 

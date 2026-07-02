@@ -230,19 +230,28 @@ def provision_outline(
         client.close()
 
 
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+
+
 def _find_credentials(output: str, host: str) -> tuple[str, str]:
     """
     Parse apiUrl + certSha256 from the Outline installer output.
     The installer prints a JSON line like:
         {"apiUrl":"https://...","certSha256":"..."}
+    The line is often wrapped in ANSI color codes, e.g.
+        \x1b[1;32m{"apiUrl":...,"certSha256":...}\x1b[0m
     """
-    for line in output.splitlines():
+    # Strip ANSI color/escape codes from the entire output first.
+    clean = _ANSI_RE.sub("", output)
+
+    for line in clean.splitlines():
         line = line.strip()
         if '"apiUrl"' in line and '"certSha256"' in line:
             try:
-                # Strip any leading non-JSON chars (color codes, etc.)
+                # Extract exactly the JSON object (from first { to matching }).
                 brace_idx = line.index("{")
-                data = json.loads(line[brace_idx:])
+                end_idx = line.rindex("}")
+                data = json.loads(line[brace_idx:end_idx + 1])
                 api_url = data.get("apiUrl", "")
                 cert_sha256 = data.get("certSha256", "")
                 if api_url and cert_sha256:
@@ -256,5 +265,24 @@ def _find_credentials(output: str, host: str) -> tuple[str, str]:
             except Exception:
                 continue
 
-    # Fallback: read from access file path mentioned in output
+    # Fallback: search across the whole cleaned output with a regex.
+    m = re.search(
+        r'\{[^{}]*"apiUrl"\s*:\s*"[^"]+"[^{}]*"certSha256"\s*:\s*"[^"]+"[^{}]*\}',
+        clean,
+    )
+    if m:
+        try:
+            data = json.loads(m.group(0))
+            api_url = data.get("apiUrl", "")
+            cert_sha256 = data.get("certSha256", "")
+            if api_url and cert_sha256:
+                api_url = re.sub(
+                    r"(https?://)(?:127\.0\.0\.1|localhost)",
+                    rf"\g<1>{host}",
+                    api_url,
+                )
+                return api_url, cert_sha256
+        except Exception:
+            pass
+
     return "", ""

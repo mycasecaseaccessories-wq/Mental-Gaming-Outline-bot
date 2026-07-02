@@ -1,5 +1,6 @@
 import sqlite3
 import os
+import secrets
 from config import DB_PATH
 
 
@@ -30,22 +31,51 @@ def init_db():
         );
 
         CREATE TABLE IF NOT EXISTS keys (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            server_id     INTEGER NOT NULL,
-            key_id        TEXT    NOT NULL,
-            name          TEXT,
-            data_limit_gb REAL,
-            expiry_date   TEXT,
-            created_at    TEXT    DEFAULT (datetime('now')),
-            is_disabled   INTEGER DEFAULT 0,
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            server_id       INTEGER NOT NULL,
+            key_id          TEXT    NOT NULL,
+            name            TEXT,
+            data_limit_gb   REAL,
+            expiry_date     TEXT,
+            created_at      TEXT    DEFAULT (datetime('now')),
+            is_disabled     INTEGER DEFAULT 0,
+            auto_renew_days INTEGER DEFAULT 0,
+            device_limit    INTEGER DEFAULT 0,
+            share_token     TEXT,
+            customer_tg_id  INTEGER,
             FOREIGN KEY (server_id) REFERENCES servers(id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS admins (
+            user_id    INTEGER PRIMARY KEY,
+            username   TEXT,
+            added_by   INTEGER,
+            added_at   TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS payments (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            key_db_id   INTEGER,
+            key_name    TEXT,
+            amount      REAL    NOT NULL,
+            currency    TEXT    DEFAULT 'MMK',
+            note        TEXT,
+            paid_at     TEXT    DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS customers (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            tg_user_id  INTEGER UNIQUE NOT NULL,
+            name        TEXT,
+            username    TEXT,
+            joined_at   TEXT DEFAULT (datetime('now'))
         );
         """)
     _migrate()
 
 
 def _migrate():
-    """Add new columns to existing tables if they don't exist yet."""
+    """Add new columns to existing tables without breaking them."""
     new_server_cols = [
         ("connection_type", "TEXT NOT NULL DEFAULT 'api'"),
         ("ssh_host",        "TEXT"),
@@ -54,16 +84,33 @@ def _migrate():
         ("ssh_password",    "TEXT"),
         ("ssh_key",         "TEXT"),
     ]
+    new_key_cols = [
+        ("auto_renew_days", "INTEGER DEFAULT 0"),
+        ("device_limit",    "INTEGER DEFAULT 0"),
+        ("share_token",     "TEXT"),
+        ("customer_tg_id",  "INTEGER"),
+    ]
     conn = get_conn()
-    existing = {row[1] for row in conn.execute("PRAGMA table_info(servers)")}
-    for col, definition in new_server_cols:
-        if col not in existing:
-            try:
-                conn.execute(f"ALTER TABLE servers ADD COLUMN {col} {definition}")
-                conn.commit()
-            except Exception:
-                pass
-    conn.close()
+    try:
+        existing_srv = {r[1] for r in conn.execute("PRAGMA table_info(servers)")}
+        for col, definition in new_server_cols:
+            if col not in existing_srv:
+                try:
+                    conn.execute(f"ALTER TABLE servers ADD COLUMN {col} {definition}")
+                    conn.commit()
+                except Exception:
+                    pass
+
+        existing_key = {r[1] for r in conn.execute("PRAGMA table_info(keys)")}
+        for col, definition in new_key_cols:
+            if col not in existing_key:
+                try:
+                    conn.execute(f"ALTER TABLE keys ADD COLUMN {col} {definition}")
+                    conn.commit()
+                except Exception:
+                    pass
+    finally:
+        conn.close()
 
 
 # ── Servers ────────────────────────────────────────────────────────────────
@@ -116,13 +163,18 @@ def add_key_record(
     name: str,
     data_limit_gb=None,
     expiry_date=None,
+    auto_renew_days: int = 0,
+    device_limit: int = 0,
 ) -> int:
+    token = secrets.token_hex(16)
     with get_conn() as conn:
         cur = conn.execute(
             """INSERT INTO keys
-               (server_id, key_id, name, data_limit_gb, expiry_date)
-               VALUES (?, ?, ?, ?, ?)""",
-            (server_id, key_id, name, data_limit_gb, expiry_date),
+               (server_id, key_id, name, data_limit_gb, expiry_date,
+                auto_renew_days, device_limit, share_token)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (server_id, key_id, name, data_limit_gb, expiry_date,
+             auto_renew_days, device_limit, token),
         )
         return cur.lastrowid
 
@@ -134,12 +186,39 @@ def get_keys_by_server(server_id: int):
         ).fetchall()
 
 
+def get_all_keys():
+    with get_conn() as conn:
+        return conn.execute(
+            """SELECT k.*, s.name AS server_name, s.api_url, s.cert_sha256
+               FROM keys k JOIN servers s ON k.server_id = s.id
+               ORDER BY k.id"""
+        ).fetchall()
+
+
 def get_key_record_by_vpn_id(server_id: int, key_id: str):
     with get_conn() as conn:
         return conn.execute(
             "SELECT * FROM keys WHERE server_id = ? AND key_id = ?",
             (server_id, key_id),
         ).fetchone()
+
+
+def get_key_by_share_token(token: str):
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT * FROM keys WHERE share_token = ?", (token,)
+        ).fetchone()
+
+
+def get_key_by_customer(tg_user_id: int):
+    with get_conn() as conn:
+        return conn.execute(
+            """SELECT k.*, s.name AS server_name
+               FROM keys k JOIN servers s ON k.server_id = s.id
+               WHERE k.customer_tg_id = ?
+               ORDER BY k.id""",
+            (tg_user_id,),
+        ).fetchall()
 
 
 def delete_key_record_by_vpn_id(server_id: int, key_id: str):
@@ -158,13 +237,134 @@ def set_key_disabled(server_id: int, key_id: str, disabled: bool):
         )
 
 
+def set_key_expiry(server_id: int, key_id: str, expiry_date: str | None):
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE keys SET expiry_date = ? WHERE server_id = ? AND key_id = ?",
+            (expiry_date, server_id, key_id),
+        )
+
+
+def set_key_auto_renew(server_id: int, key_id: str, days: int):
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE keys SET auto_renew_days = ? WHERE server_id = ? AND key_id = ?",
+            (days, server_id, key_id),
+        )
+
+
+def assign_key_to_customer(server_id: int, key_id: str, tg_user_id: int | None):
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE keys SET customer_tg_id = ? WHERE server_id = ? AND key_id = ?",
+            (tg_user_id, server_id, key_id),
+        )
+
+
 def get_all_tracked_keys():
     """Keys with expiry or data limit — used by scheduler."""
     with get_conn() as conn:
         return conn.execute(
-            """SELECT k.*, s.api_url, s.cert_sha256
+            """SELECT k.*, s.api_url, s.cert_sha256, s.name AS server_name
                FROM keys k
                JOIN servers s ON k.server_id = s.id
                WHERE (k.expiry_date IS NOT NULL OR k.data_limit_gb IS NOT NULL)
                AND k.is_disabled = 0"""
         ).fetchall()
+
+
+# ── Admins ─────────────────────────────────────────────────────────────────
+
+def get_admins():
+    with get_conn() as conn:
+        return conn.execute("SELECT * FROM admins ORDER BY added_at").fetchall()
+
+
+def add_admin(user_id: int, username: str | None, added_by: int):
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO admins (user_id, username, added_by) VALUES (?, ?, ?)",
+            (user_id, username, added_by),
+        )
+
+
+def remove_admin(user_id: int):
+    with get_conn() as conn:
+        conn.execute("DELETE FROM admins WHERE user_id = ?", (user_id,))
+
+
+def is_extra_admin(user_id: int) -> bool:
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM admins WHERE user_id = ?", (user_id,)
+        ).fetchone()
+        return row is not None
+
+
+# ── Payments ───────────────────────────────────────────────────────────────
+
+def add_payment(
+    key_db_id: int,
+    key_name: str,
+    amount: float,
+    currency: str = "MMK",
+    note: str = "",
+) -> int:
+    with get_conn() as conn:
+        cur = conn.execute(
+            """INSERT INTO payments (key_db_id, key_name, amount, currency, note)
+               VALUES (?, ?, ?, ?, ?)""",
+            (key_db_id, key_name, amount, currency, note),
+        )
+        return cur.lastrowid
+
+
+def get_payments_by_key(key_db_id: int):
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT * FROM payments WHERE key_db_id = ? ORDER BY paid_at DESC",
+            (key_db_id,),
+        ).fetchall()
+
+
+def get_all_payments():
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT * FROM payments ORDER BY paid_at DESC LIMIT 50"
+        ).fetchall()
+
+
+# ── Customers ──────────────────────────────────────────────────────────────
+
+def upsert_customer(tg_user_id: int, name: str | None, username: str | None):
+    with get_conn() as conn:
+        conn.execute(
+            """INSERT INTO customers (tg_user_id, name, username)
+               VALUES (?, ?, ?)
+               ON CONFLICT(tg_user_id) DO UPDATE
+               SET name=excluded.name, username=excluded.username""",
+            (tg_user_id, name, username),
+        )
+
+
+def get_customers():
+    with get_conn() as conn:
+        return conn.execute("SELECT * FROM customers ORDER BY joined_at DESC").fetchall()
+
+
+def get_customer(tg_user_id: int):
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT * FROM customers WHERE tg_user_id = ?", (tg_user_id,)
+        ).fetchone()
+
+
+def remove_customer(tg_user_id: int):
+    with get_conn() as conn:
+        conn.execute("DELETE FROM customers WHERE tg_user_id = ?", (tg_user_id,))
+
+
+def get_all_customer_ids() -> list[int]:
+    with get_conn() as conn:
+        rows = conn.execute("SELECT tg_user_id FROM customers").fetchall()
+        return [r["tg_user_id"] for r in rows]

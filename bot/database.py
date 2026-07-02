@@ -1,0 +1,127 @@
+import sqlite3
+import os
+from config import DB_PATH
+
+
+def get_conn():
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA foreign_keys=ON")
+    return conn
+
+
+def init_db():
+    with get_conn() as conn:
+        conn.executescript("""
+        CREATE TABLE IF NOT EXISTS servers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            api_url TEXT NOT NULL,
+            cert_sha256 TEXT NOT NULL,
+            created_at TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS keys (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            server_id INTEGER NOT NULL,
+            key_id TEXT NOT NULL,
+            name TEXT,
+            data_limit_gb REAL,
+            expiry_date TEXT,
+            created_at TEXT DEFAULT (datetime('now')),
+            is_disabled INTEGER DEFAULT 0,
+            FOREIGN KEY (server_id) REFERENCES servers(id) ON DELETE CASCADE
+        );
+        """)
+
+
+# ── Servers ────────────────────────────────────────────────────────────────
+
+def add_server(name: str, api_url: str, cert_sha256: str) -> int:
+    with get_conn() as conn:
+        cur = conn.execute(
+            "INSERT INTO servers (name, api_url, cert_sha256) VALUES (?, ?, ?)",
+            (name, api_url, cert_sha256),
+        )
+        return cur.lastrowid
+
+
+def get_servers():
+    with get_conn() as conn:
+        return conn.execute("SELECT * FROM servers ORDER BY id").fetchall()
+
+
+def get_server(server_id: int):
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT * FROM servers WHERE id = ?", (server_id,)
+        ).fetchone()
+
+
+def delete_server(server_id: int):
+    with get_conn() as conn:
+        conn.execute("DELETE FROM servers WHERE id = ?", (server_id,))
+
+
+# ── Keys ───────────────────────────────────────────────────────────────────
+
+def add_key_record(
+    server_id: int,
+    key_id: str,
+    name: str,
+    data_limit_gb=None,
+    expiry_date=None,
+) -> int:
+    with get_conn() as conn:
+        cur = conn.execute(
+            """INSERT INTO keys
+               (server_id, key_id, name, data_limit_gb, expiry_date)
+               VALUES (?, ?, ?, ?, ?)""",
+            (server_id, key_id, name, data_limit_gb, expiry_date),
+        )
+        return cur.lastrowid
+
+
+def get_keys_by_server(server_id: int):
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT * FROM keys WHERE server_id = ? ORDER BY id", (server_id,)
+        ).fetchall()
+
+
+def get_key_record_by_vpn_id(server_id: int, key_id: str):
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT * FROM keys WHERE server_id = ? AND key_id = ?",
+            (server_id, key_id),
+        ).fetchone()
+
+
+def delete_key_record_by_vpn_id(server_id: int, key_id: str):
+    with get_conn() as conn:
+        conn.execute(
+            "DELETE FROM keys WHERE server_id = ? AND key_id = ?",
+            (server_id, key_id),
+        )
+
+
+def set_key_disabled(server_id: int, key_id: str, disabled: bool):
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE keys SET is_disabled = ? WHERE server_id = ? AND key_id = ?",
+            (1 if disabled else 0, server_id, key_id),
+        )
+
+
+def get_all_tracked_keys():
+    """Return keys that have an expiry date or data limit — used by scheduler."""
+    with get_conn() as conn:
+        return conn.execute(
+            """SELECT k.*, s.api_url, s.cert_sha256
+               FROM keys k
+               JOIN servers s ON k.server_id = s.id
+               WHERE (k.expiry_date IS NOT NULL OR k.data_limit_gb IS NOT NULL)
+               AND k.is_disabled = 0"""
+        ).fetchall()

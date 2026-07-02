@@ -8,7 +8,11 @@ def main_menu() -> types.InlineKeyboardMarkup:
     kb.add(
         types.InlineKeyboardButton(M.BTN_SERVER_MGMT, callback_data="menu:servers"),
         types.InlineKeyboardButton(M.BTN_KEY_MGMT,    callback_data="menu:keys"),
-        types.InlineKeyboardButton(M.BTN_LANGUAGE,     callback_data="menu:lang"),
+        types.InlineKeyboardButton(M.BTN_ADMINS,      callback_data="menu:admins"),
+        types.InlineKeyboardButton(M.BTN_CUSTOMERS,   callback_data="menu:customers"),
+        types.InlineKeyboardButton(M.BTN_BROADCAST,   callback_data="menu:broadcast"),
+        types.InlineKeyboardButton(M.BTN_BACKUP,      callback_data="menu:backup"),
+        types.InlineKeyboardButton(M.BTN_LANGUAGE,    callback_data="menu:lang"),
     )
     return kb
 
@@ -79,11 +83,15 @@ def confirm_delete_server(server_id: int) -> types.InlineKeyboardMarkup:
 def key_menu(server_id: int) -> types.InlineKeyboardMarkup:
     kb = types.InlineKeyboardMarkup(row_width=1)
     kb.add(
-        types.InlineKeyboardButton(M.BTN_CREATE_KEY, callback_data=f"key:create:{server_id}"),
-        types.InlineKeyboardButton(M.BTN_LIST_KEYS,  callback_data=f"key:list:{server_id}"),
-        types.InlineKeyboardButton(M.BTN_DELETE_KEY, callback_data=f"key:del_select:{server_id}"),
-        types.InlineKeyboardButton(M.BTN_KEY_USAGE,  callback_data=f"key:usage_select:{server_id}"),
-        types.InlineKeyboardButton(M.BACK,           callback_data="menu:keys"),
+        types.InlineKeyboardButton(M.BTN_CREATE_KEY,  callback_data=f"key:create:{server_id}"),
+        types.InlineKeyboardButton(M.BTN_LIST_KEYS,   callback_data=f"key:list:{server_id}"),
+        types.InlineKeyboardButton(M.BTN_DELETE_KEY,  callback_data=f"key:del_select:{server_id}"),
+        types.InlineKeyboardButton(M.BTN_KEY_USAGE,   callback_data=f"key:usage_select:{server_id}"),
+        types.InlineKeyboardButton(M.BTN_TRAFFIC_ALL, callback_data=f"key:traffic_all:{server_id}"),
+        types.InlineKeyboardButton(M.BTN_PAYMENTS,    callback_data=f"key:pay_select:{server_id}"),
+        types.InlineKeyboardButton(M.BTN_SHARE_KEY,   callback_data=f"key:share_select:{server_id}"),
+        types.InlineKeyboardButton(M.BTN_ASSIGN_CUST, callback_data=f"key:assign_select:{server_id}"),
+        types.InlineKeyboardButton(M.BACK,            callback_data="menu:keys"),
     )
     return kb
 
@@ -101,11 +109,23 @@ def data_limit_choice(server_id: int) -> types.InlineKeyboardMarkup:
 def expiry_choice(server_id: int) -> types.InlineKeyboardMarkup:
     kb = types.InlineKeyboardMarkup(row_width=2)
     kb.add(
-        types.InlineKeyboardButton(M.BTN_1M,       callback_data=f"expiry:30:{server_id}"),
-        types.InlineKeyboardButton(M.BTN_3M,       callback_data=f"expiry:90:{server_id}"),
-        types.InlineKeyboardButton(M.BTN_6M,       callback_data=f"expiry:180:{server_id}"),
-        types.InlineKeyboardButton(M.BTN_1Y,       callback_data=f"expiry:365:{server_id}"),
+        types.InlineKeyboardButton(M.BTN_1M,        callback_data=f"expiry:30:{server_id}"),
+        types.InlineKeyboardButton(M.BTN_3M,        callback_data=f"expiry:90:{server_id}"),
+        types.InlineKeyboardButton(M.BTN_6M,        callback_data=f"expiry:180:{server_id}"),
+        types.InlineKeyboardButton(M.BTN_1Y,        callback_data=f"expiry:365:{server_id}"),
         types.InlineKeyboardButton(M.BTN_NO_EXPIRY, callback_data=f"expiry:0:{server_id}"),
+    )
+    kb.add(types.InlineKeyboardButton(M.CANCEL, callback_data=f"key:menu:{server_id}"))
+    return kb
+
+
+def auto_renew_choice(server_id: int) -> types.InlineKeyboardMarkup:
+    kb = types.InlineKeyboardMarkup(row_width=2)
+    kb.add(
+        types.InlineKeyboardButton(M.BTN_RENEW_30,  callback_data=f"renew:30:{server_id}"),
+        types.InlineKeyboardButton(M.BTN_RENEW_90,  callback_data=f"renew:90:{server_id}"),
+        types.InlineKeyboardButton(M.BTN_RENEW_365, callback_data=f"renew:365:{server_id}"),
+        types.InlineKeyboardButton(M.BTN_NO_RENEW,  callback_data=f"renew:0:{server_id}"),
     )
     kb.add(types.InlineKeyboardButton(M.CANCEL, callback_data=f"key:menu:{server_id}"))
     return kb
@@ -151,4 +171,94 @@ def back_to_key_menu(server_id: int) -> types.InlineKeyboardMarkup:
 def back_to_main() -> types.InlineKeyboardMarkup:
     kb = types.InlineKeyboardMarkup()
     kb.add(types.InlineKeyboardButton(M.BACK, callback_data="menu:main"))
+    return kb
+
+
+# ── Admin Management ────────────────────────────────────────────────────────
+
+def admin_menu() -> types.InlineKeyboardMarkup:
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    kb.add(
+        types.InlineKeyboardButton(M.BTN_ADD_ADMIN,    callback_data="admin:add"),
+        types.InlineKeyboardButton(M.BTN_LIST_ADMINS,  callback_data="admin:list"),
+        types.InlineKeyboardButton(M.BTN_REMOVE_ADMIN, callback_data="admin:remove_select"),
+        types.InlineKeyboardButton(M.BACK,             callback_data="menu:main"),
+    )
+    return kb
+
+
+def admin_list_keyboard(admins) -> types.InlineKeyboardMarkup:
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    for a in admins:
+        uname = a["username"] or str(a["user_id"])
+        kb.add(
+            types.InlineKeyboardButton(
+                f"👤 {uname} ({a['user_id']})",
+                callback_data=f"admin:remove:{a['user_id']}",
+            )
+        )
+    kb.add(types.InlineKeyboardButton(M.BACK, callback_data="menu:admins"))
+    return kb
+
+
+# ── Customer Management ─────────────────────────────────────────────────────
+
+def customer_menu() -> types.InlineKeyboardMarkup:
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    kb.add(
+        types.InlineKeyboardButton(M.BTN_LIST_CUSTOMERS,  callback_data="cust:list"),
+        types.InlineKeyboardButton(M.BTN_REMOVE_CUSTOMER, callback_data="cust:remove_select"),
+        types.InlineKeyboardButton(M.BACK,                callback_data="menu:main"),
+    )
+    return kb
+
+
+def customer_list_keyboard(customers) -> types.InlineKeyboardMarkup:
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    for c in customers:
+        label = c["name"] or c["username"] or str(c["tg_user_id"])
+        kb.add(
+            types.InlineKeyboardButton(
+                f"👤 {label}",
+                callback_data=f"cust:remove:{c['tg_user_id']}",
+            )
+        )
+    kb.add(types.InlineKeyboardButton(M.BACK, callback_data="menu:customers"))
+    return kb
+
+
+# ── Payment ─────────────────────────────────────────────────────────────────
+
+def payment_menu(server_id: int, key_id: str) -> types.InlineKeyboardMarkup:
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    kb.add(
+        types.InlineKeyboardButton(
+            M.BTN_ADD_PAYMENT,
+            callback_data=f"pay:add:{server_id}:{key_id}",
+        ),
+        types.InlineKeyboardButton(
+            M.BTN_VIEW_PAYMENTS,
+            callback_data=f"pay:list:{server_id}:{key_id}",
+        ),
+        types.InlineKeyboardButton(M.BACK, callback_data=f"key:menu:{server_id}"),
+    )
+    return kb
+
+
+# ── Broadcast ───────────────────────────────────────────────────────────────
+
+def broadcast_confirm() -> types.InlineKeyboardMarkup:
+    kb = types.InlineKeyboardMarkup(row_width=2)
+    kb.add(
+        types.InlineKeyboardButton(M.BTN_SEND_NOW, callback_data="broadcast:send"),
+        types.InlineKeyboardButton(M.CANCEL,       callback_data="menu:main"),
+    )
+    return kb
+
+
+# ── Customer self-service ───────────────────────────────────────────────────
+
+def customer_self_menu() -> types.InlineKeyboardMarkup:
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    kb.add(types.InlineKeyboardButton(M.BTN_REFRESH, callback_data="cust:my_key"))
     return kb

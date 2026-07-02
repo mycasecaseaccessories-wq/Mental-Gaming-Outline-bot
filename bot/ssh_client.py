@@ -9,6 +9,9 @@ import paramiko
 _ACCESS_PATHS = [
     "/opt/outline/access.txt",
     "/opt/shadowbox/access.txt",
+    "/root/outline/access.txt",
+    "/home/outline/access.txt",
+    "/outline/access.txt",
 ]
 
 
@@ -84,12 +87,33 @@ def discover_outline(
     client = _make_client(host, port, username, password, private_key_str)
     try:
         content = None
+
+        # 1) Try known paths (plain cat, then sudo cat)
         for path in _ACCESS_PATHS:
-            _, stdout, _ = client.exec_command(f"cat {path} 2>/dev/null")
-            out = stdout.read().decode("utf-8", errors="replace").strip()
-            if out:
-                content = out
+            for cmd in (f"cat {path} 2>/dev/null",
+                        f"sudo cat {path} 2>/dev/null"):
+                _, stdout, _ = client.exec_command(cmd)
+                out = stdout.read().decode("utf-8", errors="replace").strip()
+                if out:
+                    content = out
+                    break
+            if content:
                 break
+
+        # 2) Last resort: search the whole FS for access.txt containing "apiUrl"
+        if not content:
+            _, stdout, _ = client.exec_command(
+                "find / -maxdepth 6 -name 'access.txt' 2>/dev/null "
+                "| xargs grep -l 'apiUrl' 2>/dev/null | head -1"
+            )
+            found_path = stdout.read().decode("utf-8", errors="replace").strip()
+            if found_path:
+                _, stdout2, _ = client.exec_command(
+                    f"cat {found_path} 2>/dev/null || sudo cat {found_path} 2>/dev/null"
+                )
+                out2 = stdout2.read().decode("utf-8", errors="replace").strip()
+                if out2:
+                    content = out2
 
         if not content:
             raise RuntimeError(

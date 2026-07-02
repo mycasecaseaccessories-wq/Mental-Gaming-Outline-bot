@@ -1,7 +1,33 @@
 import sqlite3
 import os
 import secrets
+
+import crypto
 from config import DB_PATH
+
+_ENCRYPTED_SERVER_FIELDS = ("api_url", "cert_sha256", "ssh_password", "ssh_key")
+
+
+def _decrypt_server(row):
+    """Convert a server Row into a dict with sensitive fields decrypted."""
+    if row is None:
+        return None
+    d = dict(row)
+    for f in _ENCRYPTED_SERVER_FIELDS:
+        if f in d:
+            d[f] = crypto.decrypt(d[f])
+    return d
+
+
+def _decrypt_joined_row(row):
+    """Decrypt any encrypted server fields present in a joined key/server row."""
+    if row is None:
+        return None
+    d = dict(row)
+    for f in _ENCRYPTED_SERVER_FIELDS:
+        if f in d and d[f] is not None:
+            d[f] = crypto.decrypt(d[f])
+    return d
 
 
 def get_conn():
@@ -110,8 +136,35 @@ def _migrate():
                     conn.commit()
                 except Exception:
                     pass
+
+        _encrypt_existing_servers(conn)
     finally:
         conn.close()
+
+
+def _encrypt_existing_servers(conn):
+    """One-time: encrypt any legacy plaintext credential fields in the servers table."""
+    try:
+        rows = conn.execute("SELECT * FROM servers").fetchall()
+    except Exception:
+        return
+    for row in rows:
+        d = dict(row)
+        updates = {}
+        for f in _ENCRYPTED_SERVER_FIELDS:
+            val = d.get(f)
+            if val and not crypto.is_encrypted(val):
+                updates[f] = crypto.encrypt(val)
+        if updates:
+            sets = ", ".join(f"{k} = ?" for k in updates)
+            try:
+                conn.execute(
+                    f"UPDATE servers SET {sets} WHERE id = ?",
+                    (*updates.values(), d["id"]),
+                )
+                conn.commit()
+            except Exception:
+                pass
 
 
 # ── Servers ────────────────────────────────────────────────────────────────
@@ -133,22 +186,25 @@ def add_server(
                (name, api_url, cert_sha256, connection_type,
                 ssh_host, ssh_port, ssh_user, ssh_password, ssh_key)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (name, api_url, cert_sha256, connection_type,
-             ssh_host, ssh_port, ssh_user, ssh_password, ssh_key),
+            (name, crypto.encrypt(api_url), crypto.encrypt(cert_sha256), connection_type,
+             ssh_host, ssh_port, ssh_user,
+             crypto.encrypt(ssh_password), crypto.encrypt(ssh_key)),
         )
         return cur.lastrowid
 
 
 def get_servers():
     with get_conn() as conn:
-        return conn.execute("SELECT * FROM servers ORDER BY id").fetchall()
+        rows = conn.execute("SELECT * FROM servers ORDER BY id").fetchall()
+        return [_decrypt_server(r) for r in rows]
 
 
 def get_server(server_id: int):
     with get_conn() as conn:
-        return conn.execute(
+        row = conn.execute(
             "SELECT * FROM servers WHERE id = ?", (server_id,)
         ).fetchone()
+        return _decrypt_server(row)
 
 
 def delete_server(server_id: int):
@@ -198,11 +254,12 @@ def get_keys_by_server(server_id: int):
 
 def get_all_keys():
     with get_conn() as conn:
-        return conn.execute(
+        rows = conn.execute(
             """SELECT k.*, s.name AS server_name, s.api_url, s.cert_sha256
                FROM keys k JOIN servers s ON k.server_id = s.id
                ORDER BY k.id"""
         ).fetchall()
+        return [_decrypt_joined_row(r) for r in rows]
 
 
 def get_key_record_by_vpn_id(server_id: int, key_id: str):
@@ -274,13 +331,14 @@ def assign_key_to_customer(server_id: int, key_id: str, tg_user_id: int | None):
 def get_all_tracked_keys():
     """Keys with expiry or data limit — used by scheduler."""
     with get_conn() as conn:
-        return conn.execute(
+        rows = conn.execute(
             """SELECT k.*, s.api_url, s.cert_sha256, s.name AS server_name
                FROM keys k
                JOIN servers s ON k.server_id = s.id
                WHERE (k.expiry_date IS NOT NULL OR k.data_limit_gb IS NOT NULL)
                AND k.is_disabled = 0"""
         ).fetchall()
+        return [_decrypt_joined_row(r) for r in rows]
 
 
 # ── Admins ─────────────────────────────────────────────────────────────────

@@ -1,4 +1,5 @@
 """All bot command and callback handlers."""
+import html
 import logging
 import threading
 from datetime import datetime, timedelta
@@ -147,11 +148,11 @@ def handle_start(bot: telebot.TeleBot, message: telebot.types.Message):
     _send(
         bot, message.chat.id,
         M.CUSTOMER_KEY_INFO.format(
-            name=key_rec["name"] or key_rec["key_id"],
+            name=html.escape(str(key_rec["name"] or key_rec["key_id"])),
             limit=_fmt_limit(key_rec["data_limit_gb"]),
             expiry=_fmt_expiry(key_rec["expiry_date"]),
             status=M.STATUS_DISABLED if key_rec["is_disabled"] else M.STATUS_ACTIVE,
-            access_url=oc.apply_brand(access_url, ss.get_brand()) or "—",
+            access_url=html.escape(oc.apply_brand(access_url, ss.get_brand()) or "—"),
         ),
         kb.customer_self_menu(),
     )
@@ -188,11 +189,11 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
         _edit_or_send(
             bot, call,
             M.CUSTOMER_KEY_INFO.format(
-                name=key_rec["name"] or key_rec["key_id"],
+                name=html.escape(str(key_rec["name"] or key_rec["key_id"])),
                 limit=_fmt_limit(key_rec["data_limit_gb"]),
                 expiry=_fmt_expiry(key_rec["expiry_date"]),
                 status=M.STATUS_DISABLED if key_rec["is_disabled"] else M.STATUS_ACTIVE,
-                access_url=oc.apply_brand(access_url, ss.get_brand()) or "—",
+                access_url=html.escape(oc.apply_brand(access_url, ss.get_brand()) or "—"),
             ),
             kb.customer_self_menu(),
         )
@@ -299,8 +300,8 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
         text = M.CUSTOMER_LIST_HEADER.format(count=len(customers))
         for c in customers:
             text += M.CUSTOMER_ITEM.format(
-                name=c["name"] or "—",
-                username=c["username"] or "—",
+                name=html.escape(c["name"] or "—"),
+                username=html.escape(c["username"] or "—"),
                 uid=c["tg_user_id"],
                 date=c["joined_at"][:10] if c["joined_at"] else "—",
             )
@@ -519,7 +520,7 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
         text = M.KEY_LIST_HEADER.format(server=server["name"], count=len(keys))
         for k in keys:
             text += M.KEY_ITEM.format(
-                name=k["name"] or k["key_id"],
+                name=html.escape(str(k["name"] or k["key_id"])),
                 key_id=k["key_id"],
                 limit=_fmt_limit(k["data_limit_gb"]),
                 expiry=_fmt_expiry(k["expiry_date"]),
@@ -529,7 +530,7 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
             )
             note = k["note"] if "note" in k.keys() else None
             if note:
-                text += M.NOTE_LINE.format(note=note)
+                text += M.NOTE_LINE.format(note=html.escape(note))
         _edit_or_send(bot, call, text, kb.key_menu(server_id))
 
     # ── Key: view existing access URL ──────────────────────────────────────
@@ -1426,7 +1427,7 @@ def _step_broadcast_text(message: telebot.types.Message, bot: telebot.TeleBot):
         _pending.pop(uid, None)
         _send(bot, message.chat.id, M.CANCELLED, kb.main_menu())
         return
-    bcast_text = message.text.strip()
+    bcast_text = html.escape(message.text.strip())
     count = p.get("count", 0)
     p["broadcast_text"] = bcast_text
     preview = bcast_text[:200] + ("…" if len(bcast_text) > 200 else "")

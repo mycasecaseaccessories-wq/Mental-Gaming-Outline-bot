@@ -1,10 +1,13 @@
 """Entry point: language init → Flask keep-alive + share pages → bot polling."""
+import html
 import logging
 import sys
 import threading
+import time
+from datetime import datetime
 
 import telebot
-from flask import Flask, abort
+from flask import Flask, abort, request
 
 import database as db
 import handlers
@@ -29,6 +32,42 @@ if not ADMIN_USER_ID:
 
 flask_app = Flask(__name__)
 
+# ── Simple in-memory rate limiter for public routes ──────────────────────────
+_RATE_LIMIT_WINDOW = 60      # seconds
+_RATE_LIMIT_MAX = 30         # requests per window per IP
+_rate_lock = threading.Lock()
+_rate_hits: dict[str, list[float]] = {}
+
+
+def _rate_limited(ip: str) -> bool:
+    now = time.time()
+    with _rate_lock:
+        hits = [t for t in _rate_hits.get(ip, []) if now - t < _RATE_LIMIT_WINDOW]
+        hits.append(now)
+        _rate_hits[ip] = hits
+        return len(hits) > _RATE_LIMIT_MAX
+
+
+def _client_ip() -> str:
+    fwd = request.headers.get("X-Forwarded-For", "")
+    if fwd:
+        return fwd.split(",")[0].strip()
+    return request.remote_addr or "unknown"
+
+
+def _simple_page(title: str, message: str) -> str:
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>{html.escape(title)}</title>
+<style>body{{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+background:#0f172a;color:#e2e8f0;min-height:100vh;display:flex;align-items:center;
+justify-content:center;padding:1rem;text-align:center}}
+.card{{background:#1e293b;border-radius:16px;padding:2rem;max-width:420px}}
+h1{{font-size:1.3rem;margin-bottom:0.75rem;color:#f8fafc}}
+p{{color:#94a3b8}}</style></head>
+<body><div class="card"><h1>{html.escape(title)}</h1><p>{html.escape(message)}</p></div></body></html>"""
+
 
 @flask_app.route("/")
 def index():
@@ -42,12 +81,25 @@ def health():
 
 @flask_app.route("/share/<token>")
 def share_page(token: str):
+    if _rate_limited(_client_ip()):
+        return (_simple_page("Too Many Requests", "Please wait a moment and try again."),
+                429, {"Content-Type": "text/html; charset=utf-8"})
+
     key_rec = db.get_key_by_share_token(token)
     if not key_rec:
         abort(404)
 
-    name    = key_rec["name"] or str(key_rec["key_id"])
     expiry  = key_rec["expiry_date"]
+    if expiry:
+        try:
+            if datetime.fromisoformat(expiry) < datetime.utcnow():
+                return (_simple_page("Link Expired",
+                                     "This VPN key has expired. Please contact your admin."),
+                        410, {"Content-Type": "text/html; charset=utf-8"})
+        except ValueError:
+            pass
+
+    name    = html.escape(key_rec["name"] or str(key_rec["key_id"]))
     limit   = key_rec["data_limit_gb"]
 
     from outline_client import list_keys
@@ -66,13 +118,13 @@ def share_page(token: str):
     if access_url:
         import outline_client as oc
         import settings_store as ss
-        access_url = oc.apply_brand(access_url, ss.get_brand())
+        access_url = html.escape(oc.apply_brand(access_url, ss.get_brand()))
 
     expiry_str = expiry[:10] if expiry else "No expiry"
     limit_str  = f"{limit} GB" if limit else "No limit"
     status_str = "🚫 Disabled" if key_rec["is_disabled"] else "✅ Active"
 
-    html = f"""<!DOCTYPE html>
+    page_html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8"/>
@@ -215,11 +267,18 @@ def share_page(token: str):
   </script>
 </body>
 </html>"""
-    return html, 200, {"Content-Type": "text/html; charset=utf-8"}
+    return page_html, 200, {"Content-Type": "text/html; charset=utf-8"}
 
 
 def run_flask():
-    flask_app.run(host="0.0.0.0", port=FLASK_PORT, debug=False, use_reloader=False)
+    try:
+        from waitress import serve
+        logger.info(f"Serving Flask via waitress on port {FLASK_PORT}…")
+        serve(flask_app, host="0.0.0.0", port=FLASK_PORT, threads=8,
+              ident="Outline VPN Bot")
+    except Exception as e:
+        logger.error(f"waitress unavailable ({e}); falling back to Flask dev server.")
+        flask_app.run(host="0.0.0.0", port=FLASK_PORT, debug=False, use_reloader=False)
 
 
 def main():

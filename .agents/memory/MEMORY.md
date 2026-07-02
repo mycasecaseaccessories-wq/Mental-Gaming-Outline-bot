@@ -1,1 +1,3 @@
 - [Access-URL display paths](access-url-paths.md) — any ss:// URL transform (e.g. brand fragment) must be applied at all 5 surfaces in bot/handlers.py + main.py, not just some.
+- [Credential encryption at rest](credential-encryption.md) — server SSH/API fields are Fernet-encrypted; decrypt on EVERY read incl. JOINs, and token-derived key breaks on token rotation.
+- [HTML escaping with parse_mode](html-escaping-parse-mode.md) — html.escape all untrusted values in Telegram HTML msgs + public /share page; never shadow the `html` module with a local var.

@@ -1,10 +1,13 @@
 """SSH into a VPS: discover existing Outline or auto-install a fresh one."""
 import io
 import json
+import logging
 import re
 import time
 
 import paramiko
+
+logger = logging.getLogger(__name__)
 
 _ACCESS_PATHS = [
     "/opt/outline/access.txt",
@@ -128,8 +131,14 @@ def discover_outline(
         cert_sha256: str = data.get("certSha256", "")
 
         if not api_url or not cert_sha256:
+            logger.error(
+                "Could not parse Outline credentials (content length=%d, "
+                "missing apiUrl=%s, missing certSha256=%s).",
+                len(content or ""), not api_url, not cert_sha256,
+            )
             raise RuntimeError(
-                f"Could not parse Outline credentials.\nRaw content:\n{content}"
+                "Could not parse Outline credentials from the server. "
+                "Please verify the Outline VPN Server installation and try again."
             )
 
         api_url = re.sub(

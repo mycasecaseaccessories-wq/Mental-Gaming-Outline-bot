@@ -1,11 +1,11 @@
-"""SSH into a VPS and auto-discover Outline VPN management credentials."""
+"""SSH into a VPS: discover existing Outline or auto-install a fresh one."""
 import io
 import json
 import re
+import time
 
 import paramiko
 
-# Paths Outline installer writes access info to (tried in order)
 _ACCESS_PATHS = [
     "/opt/outline/access.txt",
     "/opt/shadowbox/access.txt",
@@ -14,11 +14,15 @@ _ACCESS_PATHS = [
     "/outline/access.txt",
 ]
 
+_INSTALL_SCRIPT = (
+    "wget -qO- https://raw.githubusercontent.com/Jigsaw-Code/"
+    "outline-server/master/src/server_manager/install_scripts/"
+    "install_server.sh | bash 2>&1"
+)
+
 
 def _load_pkey(key_str: str):
-    """Try loading a private key from string, supporting RSA/ECDSA/Ed25519/DSS."""
     from paramiko import RSAKey, DSSKey, ECDSAKey, Ed25519Key
-
     for cls in (Ed25519Key, ECDSAKey, RSAKey, DSSKey):
         try:
             return cls.from_private_key(io.StringIO(key_str))
@@ -64,7 +68,6 @@ def test_ssh(
     password: str | None = None,
     private_key_str: str | None = None,
 ) -> tuple[bool, str]:
-    """Return (ok, error_message). Closes immediately after testing."""
     try:
         c = _make_client(host, port, username, password, private_key_str)
         c.close()
@@ -81,14 +84,13 @@ def discover_outline(
     private_key_str: str | None = None,
 ) -> tuple[str, str]:
     """
-    SSH in, read Outline access file, return (api_url, cert_sha256).
-    Raises RuntimeError with a human-readable message on failure.
+    SSH in, read existing Outline access file, return (api_url, cert_sha256).
+    Raises RuntimeError on failure.
     """
     client = _make_client(host, port, username, password, private_key_str)
     try:
         content = None
 
-        # 1) Try known paths (plain cat, then sudo cat)
         for path in _ACCESS_PATHS:
             for cmd in (f"cat {path} 2>/dev/null",
                         f"sudo cat {path} 2>/dev/null"):
@@ -100,7 +102,6 @@ def discover_outline(
             if content:
                 break
 
-        # 2) Last resort: search the whole FS for access.txt containing "apiUrl"
         if not content:
             _, stdout, _ = client.exec_command(
                 "find / -maxdepth 6 -name 'access.txt' 2>/dev/null "
@@ -131,7 +132,6 @@ def discover_outline(
                 f"Could not parse Outline credentials.\nRaw content:\n{content}"
             )
 
-        # Outline sometimes writes 127.0.0.1 — replace with actual VPS IP
         api_url = re.sub(
             r"(https?://)(?:127\.0\.0\.1|localhost)",
             rf"\g<1>{host}",
@@ -141,3 +141,120 @@ def discover_outline(
 
     finally:
         client.close()
+
+
+def provision_outline(
+    host: str,
+    port: int,
+    username: str,
+    password: str | None = None,
+    private_key_str: str | None = None,
+    progress_callback=None,
+    timeout: int = 600,
+) -> tuple[str, str, str]:
+    """
+    SSH into a fresh VPS and run the official Outline installation script.
+
+    - progress_callback(text): called periodically with status updates.
+    - timeout: max seconds to wait for the install to complete (default 10 min).
+
+    Returns (api_url, cert_sha256, raw_output).
+    Raises RuntimeError with a human-readable message on failure.
+    """
+    client = _make_client(host, port, username, password, private_key_str)
+    try:
+        if progress_callback:
+            progress_callback("📦 Outline install script ကို run နေပါသည်…\n(~5 မိနစ် ကြာနိုင်သည်)")
+
+        transport = client.get_transport()
+        channel = transport.open_session()
+        channel.set_combine_stderr(True)
+        channel.exec_command(_INSTALL_SCRIPT)
+
+        output_lines = []
+        deadline = time.time() + timeout
+        last_update = time.time()
+        dot_count = 0
+
+        while True:
+            if time.time() > deadline:
+                channel.close()
+                raise RuntimeError(
+                    f"Install script timed out after {timeout // 60} minutes.\n"
+                    "VPS သည် script ကို မပြီးနိုင်ပါ။ Manual install လိုအပ်နိုင်သည်။"
+                )
+
+            if channel.recv_ready():
+                chunk = channel.recv(4096).decode("utf-8", errors="replace")
+                output_lines.append(chunk)
+
+                # Send periodic progress dots every 20 sec
+                if progress_callback and (time.time() - last_update) > 20:
+                    dot_count += 1
+                    progress_callback(
+                        f"⏳ Install လုပ်နေဆဲ… {'•' * dot_count}\n"
+                        f"({dot_count * 20} seconds ကြာပြီ)"
+                    )
+                    last_update = time.time()
+
+            if channel.exit_status_ready():
+                # Drain remaining output
+                while channel.recv_ready():
+                    chunk = channel.recv(4096).decode("utf-8", errors="replace")
+                    output_lines.append(chunk)
+                break
+
+            time.sleep(1)
+
+        exit_code = channel.recv_exit_status()
+        full_output = "".join(output_lines)
+
+        if exit_code != 0 and not _find_credentials(full_output, host)[0]:
+            snippet = full_output[-800:] if len(full_output) > 800 else full_output
+            raise RuntimeError(
+                f"Install script exited with code {exit_code}.\n"
+                f"Output:\n<code>{snippet}</code>"
+            )
+
+        api_url, cert_sha256 = _find_credentials(full_output, host)
+        if not api_url or not cert_sha256:
+            snippet = full_output[-600:] if len(full_output) > 600 else full_output
+            raise RuntimeError(
+                "Install finished but credentials not found in output.\n"
+                f"Output:\n<code>{snippet}</code>"
+            )
+
+        return api_url, cert_sha256, full_output
+
+    finally:
+        client.close()
+
+
+def _find_credentials(output: str, host: str) -> tuple[str, str]:
+    """
+    Parse apiUrl + certSha256 from the Outline installer output.
+    The installer prints a JSON line like:
+        {"apiUrl":"https://...","certSha256":"..."}
+    """
+    for line in output.splitlines():
+        line = line.strip()
+        if '"apiUrl"' in line and '"certSha256"' in line:
+            try:
+                # Strip any leading non-JSON chars (color codes, etc.)
+                brace_idx = line.index("{")
+                data = json.loads(line[brace_idx:])
+                api_url = data.get("apiUrl", "")
+                cert_sha256 = data.get("certSha256", "")
+                if api_url and cert_sha256:
+                    # Replace loopback address with actual VPS IP
+                    api_url = re.sub(
+                        r"(https?://)(?:127\.0\.0\.1|localhost)",
+                        rf"\g<1>{host}",
+                        api_url,
+                    )
+                    return api_url, cert_sha256
+            except Exception:
+                continue
+
+    # Fallback: read from access file path mentioned in output
+    return "", ""

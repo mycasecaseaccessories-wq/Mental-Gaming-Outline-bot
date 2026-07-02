@@ -379,6 +379,12 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
         _pending.pop(uid, None)
         _edit_or_send(bot, call, M.ADD_SERVER_TYPE_TEXT, kb.add_server_type())
 
+    # ── Auto-Provision flow ────────────────────────────────────────────────
+    elif data == "srv:provision":
+        _pending[uid] = {"flow": "provision", "step": "prov_name"}
+        msg = bot.send_message(call.message.chat.id, M.ASK_SERVER_NAME, parse_mode="HTML")
+        bot.register_next_step_handler(msg, _step_prov_name, bot)
+
     elif data == "srv:add_vps":
         _pending[uid] = {"flow": "vps", "step": "srv_name"}
         msg = bot.send_message(call.message.chat.id, M.ASK_SERVER_NAME, parse_mode="HTML")
@@ -435,21 +441,27 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
     # ── VPS auth type (during SSH flow) ────────────────────────────────────
     elif data == "vps:auth:password":
         p = _pending.get(uid)
-        if not p or p.get("flow") != "vps" or p.get("step") != "vps_auth":
+        if not p or p.get("step") != "vps_auth":
             _edit_or_send(bot, call, M.ERROR, kb.server_menu())
             return
         p["auth"] = "password"
         msg = bot.send_message(call.message.chat.id, M.ASK_VPS_PASSWORD, parse_mode="HTML")
-        bot.register_next_step_handler(msg, _step_vps_password, bot)
+        if p.get("flow") == "provision":
+            bot.register_next_step_handler(msg, _step_prov_password, bot)
+        else:
+            bot.register_next_step_handler(msg, _step_vps_password, bot)
 
     elif data == "vps:auth:key":
         p = _pending.get(uid)
-        if not p or p.get("flow") != "vps" or p.get("step") != "vps_auth":
+        if not p or p.get("step") != "vps_auth":
             _edit_or_send(bot, call, M.ERROR, kb.server_menu())
             return
         p["auth"] = "key"
         msg = bot.send_message(call.message.chat.id, M.ASK_VPS_KEY, parse_mode="HTML")
-        bot.register_next_step_handler(msg, _step_vps_key, bot)
+        if p.get("flow") == "provision":
+            bot.register_next_step_handler(msg, _step_prov_key, bot)
+        else:
+            bot.register_next_step_handler(msg, _step_vps_key, bot)
 
     # ── Key management: server selector ────────────────────────────────────
     elif data.startswith("srv:key_mgmt:"):
@@ -1280,6 +1292,257 @@ def _step_broadcast_text(message: telebot.types.Message, bot: telebot.TeleBot):
         parse_mode="HTML",
         reply_markup=kb.broadcast_confirm(),
     )
+
+
+# ══════════════════════════════════════════════════════════════════════════
+#  Auto-Provision step handlers
+# ══════════════════════════════════════════════════════════════════════════
+
+def _step_prov_name(message: telebot.types.Message, bot: telebot.TeleBot):
+    uid = message.from_user.id
+    if not _is_admin(uid):
+        return
+    if not message.text:
+        msg = bot.send_message(message.chat.id, M.ASK_SERVER_NAME, parse_mode="HTML")
+        bot.register_next_step_handler(msg, _step_prov_name, bot)
+        return
+    if message.text.startswith("/"):
+        _pending.pop(uid, None)
+        _send(bot, message.chat.id, M.CANCELLED, kb.server_menu())
+        return
+    p = _pending.get(uid)
+    if not p:
+        _send(bot, message.chat.id, M.MAIN_MENU_TEXT, kb.main_menu())
+        return
+    p["name"] = message.text.strip()
+    p["step"] = "prov_ip"
+    msg = bot.send_message(message.chat.id, M.ASK_PROVISION_IP, parse_mode="HTML")
+    bot.register_next_step_handler(msg, _step_prov_ip, bot)
+
+
+def _step_prov_ip(message: telebot.types.Message, bot: telebot.TeleBot):
+    uid = message.from_user.id
+    if not _is_admin(uid):
+        return
+    if not message.text:
+        msg = bot.send_message(message.chat.id, M.ASK_PROVISION_IP, parse_mode="HTML")
+        bot.register_next_step_handler(msg, _step_prov_ip, bot)
+        return
+    if message.text.startswith("/"):
+        _pending.pop(uid, None)
+        _send(bot, message.chat.id, M.CANCELLED, kb.server_menu())
+        return
+    p = _pending.get(uid)
+    if not p:
+        _send(bot, message.chat.id, M.MAIN_MENU_TEXT, kb.main_menu())
+        return
+    p["vps_ip"] = message.text.strip()
+    p["step"] = "prov_port"
+    msg = bot.send_message(message.chat.id, M.ASK_PROVISION_PORT, parse_mode="HTML")
+    bot.register_next_step_handler(msg, _step_prov_port, bot)
+
+
+def _step_prov_port(message: telebot.types.Message, bot: telebot.TeleBot):
+    uid = message.from_user.id
+    if not _is_admin(uid):
+        return
+    if not message.text:
+        msg = bot.send_message(message.chat.id, M.ASK_PROVISION_PORT, parse_mode="HTML")
+        bot.register_next_step_handler(msg, _step_prov_port, bot)
+        return
+    if message.text.startswith("/"):
+        _pending.pop(uid, None)
+        _send(bot, message.chat.id, M.CANCELLED, kb.server_menu())
+        return
+    p = _pending.get(uid)
+    if not p:
+        _send(bot, message.chat.id, M.MAIN_MENU_TEXT, kb.main_menu())
+        return
+    try:
+        port = int(message.text.strip())
+        if not (1 <= port <= 65535):
+            raise ValueError()
+    except ValueError:
+        msg = bot.send_message(message.chat.id, M.VPS_INVALID_PORT, parse_mode="HTML")
+        bot.register_next_step_handler(msg, _step_prov_port, bot)
+        return
+    p["vps_port"] = port
+    p["step"] = "prov_user"
+    msg = bot.send_message(message.chat.id, M.ASK_PROVISION_USER, parse_mode="HTML")
+    bot.register_next_step_handler(msg, _step_prov_user, bot)
+
+
+def _step_prov_user(message: telebot.types.Message, bot: telebot.TeleBot):
+    uid = message.from_user.id
+    if not _is_admin(uid):
+        return
+    if not message.text:
+        msg = bot.send_message(message.chat.id, M.ASK_PROVISION_USER, parse_mode="HTML")
+        bot.register_next_step_handler(msg, _step_prov_user, bot)
+        return
+    if message.text.startswith("/"):
+        _pending.pop(uid, None)
+        _send(bot, message.chat.id, M.CANCELLED, kb.server_menu())
+        return
+    p = _pending.get(uid)
+    if not p:
+        _send(bot, message.chat.id, M.MAIN_MENU_TEXT, kb.main_menu())
+        return
+    p["vps_user"] = message.text.strip()
+    p["step"] = "vps_auth"
+    bot.send_message(
+        message.chat.id, M.VPS_AUTH_TEXT,
+        parse_mode="HTML", reply_markup=kb.vps_auth_type(),
+    )
+
+
+def _step_prov_password(message: telebot.types.Message, bot: telebot.TeleBot):
+    uid = message.from_user.id
+    if not _is_admin(uid):
+        return
+    p = _pending.get(uid)
+    if not p or p.get("flow") != "provision":
+        _send(bot, message.chat.id, M.MAIN_MENU_TEXT, kb.main_menu())
+        return
+    if not message.text:
+        msg = bot.send_message(message.chat.id, M.ASK_VPS_PASSWORD, parse_mode="HTML")
+        bot.register_next_step_handler(msg, _step_prov_password, bot)
+        return
+    if message.text.startswith("/"):
+        _pending.pop(uid, None)
+        _send(bot, message.chat.id, M.CANCELLED, kb.server_menu())
+        return
+    p = _pending.pop(uid, None)
+    p["vps_password"] = message.text
+    _run_provision(bot, message.chat.id, uid, p)
+
+
+def _step_prov_key(message: telebot.types.Message, bot: telebot.TeleBot):
+    uid = message.from_user.id
+    if not _is_admin(uid):
+        return
+    p = _pending.get(uid)
+    if not p or p.get("flow") != "provision":
+        _send(bot, message.chat.id, M.MAIN_MENU_TEXT, kb.main_menu())
+        return
+    if not message.text:
+        msg = bot.send_message(message.chat.id, M.ASK_VPS_KEY, parse_mode="HTML")
+        bot.register_next_step_handler(msg, _step_prov_key, bot)
+        return
+    if message.text.startswith("/"):
+        _pending.pop(uid, None)
+        _send(bot, message.chat.id, M.CANCELLED, kb.server_menu())
+        return
+    p = _pending.pop(uid, None)
+    p["vps_key"] = message.text.strip()
+    _run_provision(bot, message.chat.id, uid, p)
+
+
+def _run_provision(bot: telebot.TeleBot, chat_id: int, uid: int, p: dict):
+    """SSH into a fresh VPS, run the Outline installer, save credentials."""
+    msg = bot.send_message(chat_id, M.PROVISION_CONNECTING, parse_mode="HTML")
+
+    def _worker():
+        host     = p.get("vps_ip", "")
+        port     = p.get("vps_port", 22)
+        username = p.get("vps_user", "root")
+        password = p.get("vps_password")
+        pkey_str = p.get("vps_key")
+        name     = p.get("name", host)
+
+        # Test SSH connectivity first
+        ok_ssh, ssh_err = sc.test_ssh(host, port, username, password, pkey_str)
+        if not ok_ssh:
+            try:
+                bot.edit_message_text(
+                    M.VPS_SSH_FAIL.format(error=ssh_err),
+                    chat_id=chat_id, message_id=msg.message_id,
+                    parse_mode="HTML", reply_markup=kb.server_menu(),
+                )
+            except Exception:
+                pass
+            return
+
+        # Show installing message
+        try:
+            bot.edit_message_text(
+                M.PROVISION_INSTALLING,
+                chat_id=chat_id, message_id=msg.message_id,
+                parse_mode="HTML",
+            )
+        except Exception:
+            pass
+
+        def _progress(status_text: str):
+            try:
+                bot.edit_message_text(
+                    M.PROVISION_PROGRESS.format(status=status_text),
+                    chat_id=chat_id, message_id=msg.message_id,
+                    parse_mode="HTML",
+                )
+            except Exception:
+                pass
+
+        try:
+            api_url, cert_sha256, _ = sc.provision_outline(
+                host, port, username, password, pkey_str,
+                progress_callback=_progress,
+                timeout=600,
+            )
+        except RuntimeError as e:
+            try:
+                bot.edit_message_text(
+                    M.PROVISION_FAIL.format(error=str(e)),
+                    chat_id=chat_id, message_id=msg.message_id,
+                    parse_mode="HTML", reply_markup=kb.server_menu(),
+                )
+            except Exception:
+                bot.send_message(
+                    chat_id, M.PROVISION_FAIL.format(error=str(e)),
+                    parse_mode="HTML", reply_markup=kb.server_menu(),
+                )
+            return
+        except Exception as e:
+            try:
+                bot.edit_message_text(
+                    M.PROVISION_FAIL.format(error=str(e)),
+                    chat_id=chat_id, message_id=msg.message_id,
+                    parse_mode="HTML", reply_markup=kb.server_menu(),
+                )
+            except Exception:
+                bot.send_message(
+                    chat_id, M.PROVISION_FAIL.format(error=str(e)),
+                    parse_mode="HTML", reply_markup=kb.server_menu(),
+                )
+            return
+
+        # Save to database
+        db.add_server(
+            name=name,
+            api_url=api_url,
+            cert_sha256=cert_sha256,
+            connection_type="vps",
+            ssh_host=host,
+            ssh_port=port,
+            ssh_user=username,
+            ssh_password=None,
+            ssh_key=None,
+        )
+
+        success_text = M.PROVISION_SUCCESS.format(name=name, host=host)
+        try:
+            bot.edit_message_text(
+                success_text,
+                chat_id=chat_id, message_id=msg.message_id,
+                parse_mode="HTML", reply_markup=kb.server_menu(),
+            )
+        except Exception:
+            bot.send_message(
+                chat_id, success_text,
+                parse_mode="HTML", reply_markup=kb.server_menu(),
+            )
+
+    threading.Thread(target=_worker, daemon=True).start()
 
 
 # ── Register all handlers ──────────────────────────────────────────────────

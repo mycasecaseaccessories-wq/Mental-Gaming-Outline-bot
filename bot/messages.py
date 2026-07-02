@@ -70,11 +70,46 @@ MY: dict[str, str] = {
     # Server add — type choice
     "ADD_SERVER_TYPE_TEXT": (
         "➕ <b>ဆာဗာ ထည့်သွင်းနည်း ရွေးချယ်ပါ</b>\n\n"
-        "🖥️ <b>VPS (SSH)</b> — VPS IP/Password သာ သိရလျှင် အသုံးပြုပါ။\n\n"
-        "🔗 <b>API URL</b> — Outline Manager မှ URL ကို တိုက်ရိုက် ထည့်သွင်းလိုလျှင် အသုံးပြုပါ။"
+        "🚀 <b>Auto-Provision</b> — Fresh VPS ထဲ Outline ကို အလိုအလျောက် install ပြီး ချိတ်ဆက်မည်\n\n"
+        "🖥️ <b>VPS (SSH)</b> — Outline ရှိပြီးသား VPS ကို ရှာဖွေမည်\n\n"
+        "🔗 <b>API URL</b> — Outline Manager မှ URL ကို တိုက်ရိုက် ထည့်သွင်းမည်"
     ),
-    "BTN_ADD_VPS": "🖥️ VPS (SSH) — အလိုအလျောက် ရှာဖွေမည်",
+    "BTN_ADD_PROVISION": "🚀 Auto-Provision — Fresh VPS ထဲ Install မည်",
+    "BTN_ADD_VPS": "🖥️ VPS (SSH) — ရှာဖွေမည်",
     "BTN_ADD_API": "🔗 API URL — ကိုယ်တိုင် ထည့်သွင်းမည်",
+    # Auto-Provision flow
+    "ASK_PROVISION_IP": (
+        "🚀 <b>Auto-Provision — VPS IP</b>\n\n"
+        "Fresh VPS ၏ IP လိပ်စာ ထည့်ပါ:\n"
+        "(ဥပမာ: <code>123.45.67.89</code>)\n\n"
+        "⚠️ VPS သည် Ubuntu/Debian ဖြစ်ရမည်။ Docker ရှိရမည်။"
+    ),
+    "ASK_PROVISION_PORT": (
+        "🔌 SSH Port ထည့်ပါ:\n\n"
+        "(ပုံမှန် <code>22</code> — 22 ကို ပေးပို့ပါ)"
+    ),
+    "ASK_PROVISION_USER": (
+        "👤 SSH Username ထည့်ပါ:\n\n"
+        "(ဥပမာ: <code>root</code>)"
+    ),
+    "PROVISION_CONNECTING": "⏳ VPS သို့ SSH ချိတ်ဆက်နေသည်…",
+    "PROVISION_INSTALLING": (
+        "⌛ <b>VPS ထဲ Outline install လုပ်နေပါတယ်…</b>\n\n"
+        "🔧 Official Outline installer ကို run နေသည်\n"
+        "⏰ ၅-၁၀ မိနစ် ကြာနိုင်သည်\n\n"
+        "ခဏ စောင့်ပါ…"
+    ),
+    "PROVISION_PROGRESS": "⏳ <b>Install လုပ်နေဆဲ…</b>\n\n{status}",
+    "PROVISION_SUCCESS": (
+        "✅ <b>Outline VPN အောင်မြင်စွာ Install ပြီးပါပြီ!</b>\n\n"
+        "🖥️ ဆာဗာ: <b>{name}</b>\n"
+        "🌐 IP: <code>{host}</code>\n\n"
+        "ဆာဗာကို Bot ထဲ ထည့်သွင်းပြီး သော့ ဖန်တီးနိုင်ပြီ။"
+    ),
+    "PROVISION_FAIL": (
+        "❌ <b>Install မအောင်မြင်ပါ</b>\n\n"
+        "<code>{error}</code>"
+    ),
     # VPS SSH flow
     "ASK_SERVER_NAME": "📝 ဆာဗာ အမည် ထည့်ပါ:\n\n(ဥပမာ: MyVPN-1, SG-Server)",
     "ASK_VPS_IP": (

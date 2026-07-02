@@ -41,9 +41,10 @@ def lang_menu() -> types.InlineKeyboardMarkup:
 def add_server_type() -> types.InlineKeyboardMarkup:
     kb = types.InlineKeyboardMarkup(row_width=1)
     kb.add(
-        types.InlineKeyboardButton(M.BTN_ADD_VPS, callback_data="srv:add_vps"),
-        types.InlineKeyboardButton(M.BTN_ADD_API, callback_data="srv:add_api"),
-        types.InlineKeyboardButton(M.BACK,        callback_data="menu:servers"),
+        types.InlineKeyboardButton(M.BTN_ADD_PROVISION, callback_data="srv:provision"),
+        types.InlineKeyboardButton(M.BTN_ADD_VPS,       callback_data="srv:add_vps"),
+        types.InlineKeyboardButton(M.BTN_ADD_API,       callback_data="srv:add_api"),
+        types.InlineKeyboardButton(M.BACK,              callback_data="menu:servers"),
     )
     return kb
 

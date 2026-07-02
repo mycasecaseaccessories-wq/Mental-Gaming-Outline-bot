@@ -67,6 +67,16 @@ def remove_data_limit(api_url: str, cert_sha256: str, key_id: str) -> bool:
         return False
 
 
+def set_hostname(api_url: str, cert_sha256: str, hostname: str) -> tuple[bool, str]:
+    """Set the hostname/domain used in generated access keys. Returns (ok, error)."""
+    try:
+        client = get_client(api_url, cert_sha256)
+        client.set_hostname(hostname)
+        return True, ""
+    except Exception as e:
+        return False, str(e)
+
+
 def get_usage(api_url: str, cert_sha256: str) -> tuple[bool, dict, str]:
     """Return (ok, {key_id: bytes_transferred}, error_message)."""
     try:

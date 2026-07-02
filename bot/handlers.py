@@ -719,6 +719,17 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
         msg = bot.send_message(call.message.chat.id, M.ASK_CUSTOMER_TG_ID, parse_mode="HTML")
         bot.register_next_step_handler(msg, _step_assign_customer, bot)
 
+    # ── Key: set domain / hostname (server-wide) ───────────────────────────
+    elif data.startswith("key:domain:"):
+        server_id = int(data.split(":")[2])
+        server = db.get_server(server_id)
+        if not server:
+            _edit_or_send(bot, call, M.ERROR, kb.key_menu(server_id))
+            return
+        _pending[uid] = {"flow": "set_domain", "server_id": server_id}
+        msg = bot.send_message(call.message.chat.id, M.ASK_DOMAIN, parse_mode="HTML")
+        bot.register_next_step_handler(msg, _step_set_domain, bot)
+
     # ── Data limit / expiry / auto-renew choice (key creation) ────────────
     elif data.startswith("limit:yes:"):
         server_id = int(data.split(":")[2])
@@ -1237,6 +1248,33 @@ def _step_payment_note(message: telebot.types.Message, bot: telebot.TeleBot):
 # ══════════════════════════════════════════════════════════════════════════
 #  Assign customer step
 # ══════════════════════════════════════════════════════════════════════════
+
+def _step_set_domain(message: telebot.types.Message, bot: telebot.TeleBot):
+    uid = message.from_user.id
+    if not _is_admin(uid):
+        return
+    p = _pending.pop(uid, None)
+    if not p or p.get("flow") != "set_domain":
+        _send(bot, message.chat.id, M.MAIN_MENU_TEXT, kb.main_menu())
+        return
+    server_id = p.get("server_id", 0)
+    if not message.text or message.text.startswith("/"):
+        _send(bot, message.chat.id, M.CANCELLED, kb.key_menu(server_id))
+        return
+    server = db.get_server(server_id)
+    if not server:
+        _send(bot, message.chat.id, M.ERROR, kb.key_menu(server_id))
+        return
+    host = message.text.strip()
+    if not host:
+        _send(bot, message.chat.id, M.CANCELLED, kb.key_menu(server_id))
+        return
+    ok, err = oc.set_hostname(server["api_url"], server["cert_sha256"], host)
+    if ok:
+        _send(bot, message.chat.id, M.DOMAIN_SET_OK.format(host=host), kb.key_menu(server_id))
+    else:
+        _send(bot, message.chat.id, M.DOMAIN_SET_FAIL.format(error=err), kb.key_menu(server_id))
+
 
 def _step_assign_customer(message: telebot.types.Message, bot: telebot.TeleBot):
     uid = message.from_user.id

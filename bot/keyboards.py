@@ -92,6 +92,7 @@ def key_menu(server_id: int) -> types.InlineKeyboardMarkup:
         types.InlineKeyboardButton(M.BTN_PAYMENTS,    callback_data=f"key:pay_select:{server_id}"),
         types.InlineKeyboardButton(M.BTN_SHARE_KEY,   callback_data=f"key:share_select:{server_id}"),
         types.InlineKeyboardButton(M.BTN_ASSIGN_CUST, callback_data=f"key:assign_select:{server_id}"),
+        types.InlineKeyboardButton(M.BTN_SET_DOMAIN,  callback_data=f"key:domain:{server_id}"),
         types.InlineKeyboardButton(M.BACK,            callback_data="menu:keys"),
     )
     return kb

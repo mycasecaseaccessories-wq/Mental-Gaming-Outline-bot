@@ -173,7 +173,23 @@ MY: dict[str, str] = {
     "BTN_PAYMENTS":      "💰 ငွေပေးချေမှု မှတ်တမ်း",
     "BTN_SHARE_KEY":     "📤 Share Link",
     "BTN_ASSIGN_CUST":   "👤 Customer သတ်မှတ်ရန်",
+    "BTN_SET_DOMAIN":    "🌐 Domain သတ်မှတ်ရန်",
     "BTN_TRAFFIC_ALL":   "📊 ဆာဗာ Traffic Report",
+    "ASK_DOMAIN": (
+        "🌐 <b>Domain / Hostname သတ်မှတ်ခြင်း</b>\n\n"
+        "Key တွေထဲ IP address အစား Domain ပြချင်ရင် domain ထည့်ပါ။\n\n"
+        "⚠️ <b>အရေးကြီး:</b> ထို domain ၏ DNS <b>A record</b> သည် ဤ VPS ၏ IP သို့ "
+        "ညွှန်ထားရမည် (မဟုတ်ရင် key တွေ အလုပ်မလုပ်ပါ)။\n\n"
+        "ဥပမာ: <code>vpn.example.com</code>\n\n"
+        "IP သို့ ပြန်ပြောင်းရန် — IP address ကို ရိုက်ထည့်ပါ။\n"
+        "ဖျက်သိမ်းရန် /cancel"
+    ),
+    "DOMAIN_SET_OK": (
+        "✅ <b>Domain သတ်မှတ်ပြီးပါပြီ</b>\n\n"
+        "Hostname: <code>{host}</code>\n\n"
+        "ယခုမှစ၍ ဖန်တီးသော key အသစ်များတွင် ဤ domain ကို အသုံးပြုပါမည်။"
+    ),
+    "DOMAIN_SET_FAIL": "❌ <b>Domain သတ်မှတ်၍ မရပါ</b>\n\n{error}",
     "ASK_KEY_NAME": "📝 သော့ အမည် ထည့်ပါ:\n\n(ဥပမာ: User1, MyPhone)",
     "ASK_DATA_LIMIT":       "💾 <b>ဒေတာ ကန့်သတ်</b> သတ်မှတ်မည်လား?",
     "BTN_YES_LIMIT":        "✅ ကန့်သတ် သတ်မှတ်မည်",
@@ -500,7 +516,23 @@ EN: dict[str, str] = {
     "BTN_PAYMENTS":    "💰 Payment Records",
     "BTN_SHARE_KEY":   "📤 Share Link",
     "BTN_ASSIGN_CUST": "👤 Assign Customer",
+    "BTN_SET_DOMAIN":  "🌐 Set Domain",
     "BTN_TRAFFIC_ALL": "📊 Server Traffic Report",
+    "ASK_DOMAIN": (
+        "🌐 <b>Set Domain / Hostname</b>\n\n"
+        "Enter a domain to show in keys instead of the IP address.\n\n"
+        "⚠️ <b>Important:</b> The domain's DNS <b>A record</b> must point to this "
+        "VPS's IP (otherwise the keys will not work).\n\n"
+        "Example: <code>vpn.example.com</code>\n\n"
+        "To switch back to IP — enter the IP address.\n"
+        "To cancel /cancel"
+    ),
+    "DOMAIN_SET_OK": (
+        "✅ <b>Domain has been set</b>\n\n"
+        "Hostname: <code>{host}</code>\n\n"
+        "New keys created from now on will use this domain."
+    ),
+    "DOMAIN_SET_FAIL": "❌ <b>Could not set domain</b>\n\n{error}",
     "ASK_KEY_NAME":         "📝 Enter a name for the key:\n\n(e.g. User1, MyPhone)",
     "ASK_DATA_LIMIT":       "💾 <b>Set a data limit?</b>",
     "BTN_YES_LIMIT":        "✅ Set Limit",

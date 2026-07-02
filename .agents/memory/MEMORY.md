@@ -1,0 +1,1 @@
+- [Access-URL display paths](access-url-paths.md) — any ss:// URL transform (e.g. brand fragment) must be applied at all 5 surfaces in bot/handlers.py + main.py, not just some.

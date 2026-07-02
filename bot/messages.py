@@ -56,6 +56,23 @@ MY: dict[str, str] = {
     "BTN_CUSTOMERS":    "👥 Customer များ",
     "BTN_BROADCAST":    "📢 Broadcast Message",
     "BTN_BACKUP":       "💾 Backup ယူရန်",
+    "BTN_SET_BRAND":    "🏷️ Brand သတ်မှတ်ရန်",
+    # Brand
+    "BRAND_MENU_TEXT": (
+        "🏷️ <b>Brand Label</b>\n\n"
+        "လက်ရှိ Brand: <b>{brand}</b>\n\n"
+        "ဤ brand သည် customer ရဲ့ Outline app ထဲတွင် key ၏ အမည်အဖြစ် ပေါ်ပါမည်။"
+    ),
+    "BRAND_NONE": "(မသတ်မှတ်ရသေး)",
+    "ASK_BRAND": (
+        "🏷️ <b>Brand သတ်မှတ်ခြင်း</b>\n\n"
+        "Customer ရဲ့ Outline app ထဲ ပေါ်စေချင်သော စာသားကို ရိုက်ထည့်ပါ။\n\n"
+        "ဥပမာ: <code>sellingbyMentalGaming</code>\n\n"
+        "ဖျက်သိမ်းရန် — <code>-</code> ရိုက်ပါ။\n"
+        "မလုပ်တော့ရန် /cancel"
+    ),
+    "BRAND_SET_OK": "✅ Brand သတ်မှတ်ပြီးပါပြီ: <b>{brand}</b>",
+    "BRAND_CLEARED": "✅ Brand ကို ဖယ်ရှားလိုက်ပါပြီ။",
     # Language menu
     "LANG_MENU_TEXT": "🌐 <b>ဘာသာစကား ရွေးချယ်ပါ</b>",
     "BTN_LANG_MY": "🇲🇲 မြန်မာဘာသာ",
@@ -280,6 +297,19 @@ MY: dict[str, str] = {
         "<code>{url}</code>"
     ),
     "KEY_VIEW_FAIL": "⚠️ ဆာဗာမှ key ကို ပြန်မရနိုင်ပါ။\n\n{error}",
+    # Key note / comment (admin only)
+    "BTN_EDIT_NOTE":   "📝 Note / မှတ်ချက် ရေးရန်",
+    "SELECT_KEY_NOTE": "📝 Note ရေးမည့် သော့ကို ရွေးချယ်ပါ:",
+    "ASK_KEY_NOTE": (
+        "📝 <b>Note / မှတ်ချက်</b>\n\n"
+        "ဤ key အတွက် မှတ်ချက် ရိုက်ထည့်ပါ (admin သာ မြင်ရမည်)။\n\n"
+        "ဥပမာ: <code>ကိုအောင် ၊ ၁၀၀၀၀ ကျပ် ၊ 30 ရက်</code>\n\n"
+        "ဖျက်ရန် — <code>-</code> ရိုက်ပါ။\n"
+        "မလုပ်တော့ရန် /cancel"
+    ),
+    "NOTE_SET_OK":  "✅ Note သိမ်းဆည်းပြီးပါပြီ။",
+    "NOTE_CLEARED": "✅ Note ကို ဖယ်ရှားလိုက်ပါပြီ။",
+    "NOTE_LINE":    "📝 မှတ်ချက်: {note}\n",
     # Payment
     "PAYMENT_MENU_TEXT": (
         "💰 <b>ငွေပေးချေမှု မှတ်တမ်း</b> — {name}\n\n"
@@ -442,6 +472,22 @@ EN: dict[str, str] = {
     "BTN_CUSTOMERS":   "👥 Customers",
     "BTN_BROADCAST":   "📢 Broadcast Message",
     "BTN_BACKUP":      "💾 Backup Now",
+    "BTN_SET_BRAND":   "🏷️ Set Brand",
+    "BRAND_MENU_TEXT": (
+        "🏷️ <b>Brand Label</b>\n\n"
+        "Current brand: <b>{brand}</b>\n\n"
+        "This brand appears as the key's name inside the customer's Outline app."
+    ),
+    "BRAND_NONE": "(not set)",
+    "ASK_BRAND": (
+        "🏷️ <b>Set Brand</b>\n\n"
+        "Enter the text you want to show inside the customer's Outline app.\n\n"
+        "Example: <code>sellingbyMentalGaming</code>\n\n"
+        "To clear — type <code>-</code>.\n"
+        "To cancel /cancel"
+    ),
+    "BRAND_SET_OK":  "✅ Brand has been set: <b>{brand}</b>",
+    "BRAND_CLEARED": "✅ Brand has been cleared.",
     # Language menu
     "LANG_MENU_TEXT": "🌐 <b>Select Language</b>",
     "BTN_LANG_MY": "🇲🇲 မြန်မာဘာသာ (Myanmar)",
@@ -632,6 +678,19 @@ EN: dict[str, str] = {
         "<code>{url}</code>"
     ),
     "KEY_VIEW_FAIL": "⚠️ Could not fetch the key from the server.\n\n{error}",
+    # Key note / comment (admin only)
+    "BTN_EDIT_NOTE":   "📝 Add Note",
+    "SELECT_KEY_NOTE": "📝 Select the key to add a note to:",
+    "ASK_KEY_NOTE": (
+        "📝 <b>Note / Comment</b>\n\n"
+        "Enter a note for this key (visible to admins only).\n\n"
+        "Example: <code>John, 10000 MMK, 30 days</code>\n\n"
+        "To clear — type <code>-</code>.\n"
+        "To cancel /cancel"
+    ),
+    "NOTE_SET_OK":  "✅ Note has been saved.",
+    "NOTE_CLEARED": "✅ Note has been cleared.",
+    "NOTE_LINE":    "📝 Note: {note}\n",
     # Payment
     "PAYMENT_MENU_TEXT": (
         "💰 <b>Payment Records</b> — {name}\n\n"

@@ -1,5 +1,16 @@
 """Thin wrapper around outline-vpn-api with error handling."""
+from urllib.parse import quote
+
 from outline_vpn.outline_vpn import OutlineVPN
+
+
+def apply_brand(access_url: str, brand: str) -> str:
+    """Append a brand label as the URL fragment so it shows as the key name
+    inside the customer's Outline app. Replaces any existing fragment."""
+    if not brand or not access_url:
+        return access_url
+    base = access_url.split("#", 1)[0]
+    return f"{base}#{quote(brand)}"
 
 
 def get_client(api_url: str, cert_sha256: str) -> OutlineVPN:

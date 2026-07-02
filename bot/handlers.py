@@ -151,7 +151,7 @@ def handle_start(bot: telebot.TeleBot, message: telebot.types.Message):
             limit=_fmt_limit(key_rec["data_limit_gb"]),
             expiry=_fmt_expiry(key_rec["expiry_date"]),
             status=M.STATUS_DISABLED if key_rec["is_disabled"] else M.STATUS_ACTIVE,
-            access_url=access_url or "—",
+            access_url=oc.apply_brand(access_url, ss.get_brand()) or "—",
         ),
         kb.customer_self_menu(),
     )
@@ -192,7 +192,7 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
                 limit=_fmt_limit(key_rec["data_limit_gb"]),
                 expiry=_fmt_expiry(key_rec["expiry_date"]),
                 status=M.STATUS_DISABLED if key_rec["is_disabled"] else M.STATUS_ACTIVE,
-                access_url=access_url or "—",
+                access_url=oc.apply_brand(access_url, ss.get_brand()) or "—",
             ),
             kb.customer_self_menu(),
         )
@@ -211,6 +211,18 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
         ss.set_lang(lang)
         M.set_lang(lang)
         _edit_or_send(bot, call, M.LANG_SET, kb.main_menu())
+
+    # ── Brand label ────────────────────────────────────────────────────────
+    elif data == "menu:brand":
+        _pending[uid] = {"flow": "set_brand"}
+        current = ss.get_brand() or M.BRAND_NONE
+        bot.send_message(
+            call.message.chat.id,
+            M.BRAND_MENU_TEXT.format(brand=current) + "\n\n" + M.ASK_BRAND,
+            parse_mode="HTML",
+        )
+        msg = call.message
+        bot.register_next_step_handler(msg, _step_set_brand, bot)
 
     # ── Main menus ─────────────────────────────────────────────────────────
     elif data == "menu:main":
@@ -515,6 +527,9 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
                 devices=_fmt_devices(k["device_limit"]),
                 status=M.STATUS_DISABLED if k["is_disabled"] else M.STATUS_ACTIVE,
             )
+            note = k["note"] if "note" in k.keys() else None
+            if note:
+                text += M.NOTE_LINE.format(note=note)
         _edit_or_send(bot, call, text, kb.key_menu(server_id))
 
     # ── Key: view existing access URL ──────────────────────────────────────
@@ -537,6 +552,7 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
         name = (key_rec["name"] if key_rec else None) or key_id
         ok, url, err = oc.get_key_access_url(server["api_url"], server["cert_sha256"], key_id)
         if ok:
+            url = oc.apply_brand(url, ss.get_brand())
             _edit_or_send(
                 bot, call,
                 M.KEY_VIEW_TEXT.format(name=name, url=url),
@@ -761,6 +777,22 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
         _pending[uid] = {"flow": "set_domain", "server_id": server_id}
         msg = bot.send_message(call.message.chat.id, M.ASK_DOMAIN, parse_mode="HTML")
         bot.register_next_step_handler(msg, _step_set_domain, bot)
+
+    # ── Key: note / comment (admin only) ───────────────────────────────────
+    elif data.startswith("key:note_select:"):
+        server_id = int(data.split(":")[2])
+        keys = db.get_keys_by_server(server_id)
+        if not keys:
+            _edit_or_send(bot, call, M.NO_RECORDS, kb.key_menu(server_id))
+            return
+        _edit_or_send(bot, call, M.SELECT_KEY_NOTE, kb.key_list_keyboard(keys, "note", server_id))
+
+    elif data.startswith("key:note:"):
+        parts = data.split(":", 3)
+        server_id, key_id = int(parts[2]), parts[3]
+        _pending[uid] = {"flow": "set_note", "server_id": server_id, "key_id": key_id}
+        msg = bot.send_message(call.message.chat.id, M.ASK_KEY_NOTE, parse_mode="HTML")
+        bot.register_next_step_handler(msg, _step_set_note, bot)
 
     # ── Data limit / expiry / auto-renew choice (key creation) ────────────
     elif data.startswith("limit:yes:"):
@@ -1189,7 +1221,7 @@ def _finish_key_creation(bot: telebot.TeleBot, call: telebot.types.CallbackQuery
                 expiry=_fmt_expiry(expiry_date),
                 renew=_fmt_renew(auto_renew_days),
                 devices=_fmt_devices(0),
-                access_url=vpn_key.access_url,
+                access_url=oc.apply_brand(vpn_key.access_url, ss.get_brand()),
                 share_url=share_url,
             ),
             kb.back_to_key_menu(server_id),
@@ -1306,6 +1338,48 @@ def _step_set_domain(message: telebot.types.Message, bot: telebot.TeleBot):
         _send(bot, message.chat.id, M.DOMAIN_SET_OK.format(host=host), kb.key_menu(server_id))
     else:
         _send(bot, message.chat.id, M.DOMAIN_SET_FAIL.format(error=err), kb.key_menu(server_id))
+
+
+def _step_set_brand(message: telebot.types.Message, bot: telebot.TeleBot):
+    uid = message.from_user.id
+    if not _is_admin(uid):
+        return
+    p = _pending.pop(uid, None)
+    if not p or p.get("flow") != "set_brand":
+        _send(bot, message.chat.id, M.MAIN_MENU_TEXT, kb.main_menu())
+        return
+    if not message.text or message.text.startswith("/"):
+        _send(bot, message.chat.id, M.CANCELLED, kb.main_menu())
+        return
+    text = message.text.strip()
+    if text == "-":
+        ss.set_brand("")
+        _send(bot, message.chat.id, M.BRAND_CLEARED, kb.main_menu())
+        return
+    ss.set_brand(text)
+    _send(bot, message.chat.id, M.BRAND_SET_OK.format(brand=text), kb.main_menu())
+
+
+def _step_set_note(message: telebot.types.Message, bot: telebot.TeleBot):
+    uid = message.from_user.id
+    if not _is_admin(uid):
+        return
+    p = _pending.pop(uid, None)
+    if not p or p.get("flow") != "set_note":
+        _send(bot, message.chat.id, M.MAIN_MENU_TEXT, kb.main_menu())
+        return
+    server_id = p.get("server_id", 0)
+    key_id    = p.get("key_id", "")
+    if not message.text or message.text.startswith("/"):
+        _send(bot, message.chat.id, M.CANCELLED, kb.key_menu(server_id))
+        return
+    text = message.text.strip()
+    if text == "-":
+        db.set_key_note(server_id, key_id, None)
+        _send(bot, message.chat.id, M.NOTE_CLEARED, kb.key_menu(server_id))
+        return
+    db.set_key_note(server_id, key_id, text)
+    _send(bot, message.chat.id, M.NOTE_SET_OK, kb.key_menu(server_id))
 
 
 def _step_assign_customer(message: telebot.types.Message, bot: telebot.TeleBot):

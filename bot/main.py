@@ -63,6 +63,11 @@ def share_page(token: str):
         except Exception:
             pass
 
+    if access_url:
+        import outline_client as oc
+        import settings_store as ss
+        access_url = oc.apply_brand(access_url, ss.get_brand())
+
     expiry_str = expiry[:10] if expiry else "No expiry"
     limit_str  = f"{limit} GB" if limit else "No limit"
     status_str = "🚫 Disabled" if key_rec["is_disabled"] else "✅ Active"

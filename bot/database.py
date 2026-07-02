@@ -89,6 +89,7 @@ def _migrate():
         ("device_limit",    "INTEGER DEFAULT 0"),
         ("share_token",     "TEXT"),
         ("customer_tg_id",  "INTEGER"),
+        ("note",            "TEXT"),
     ]
     conn = get_conn()
     try:
@@ -165,18 +166,27 @@ def add_key_record(
     expiry_date=None,
     auto_renew_days: int = 0,
     device_limit: int = 0,
+    note: str | None = None,
 ) -> int:
     token = secrets.token_hex(16)
     with get_conn() as conn:
         cur = conn.execute(
             """INSERT INTO keys
                (server_id, key_id, name, data_limit_gb, expiry_date,
-                auto_renew_days, device_limit, share_token)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                auto_renew_days, device_limit, share_token, note)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (server_id, key_id, name, data_limit_gb, expiry_date,
-             auto_renew_days, device_limit, token),
+             auto_renew_days, device_limit, token, note),
         )
         return cur.lastrowid
+
+
+def set_key_note(server_id: int, key_id: str, note: str | None):
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE keys SET note = ? WHERE server_id = ? AND key_id = ?",
+            (note, server_id, key_id),
+        )
 
 
 def get_keys_by_server(server_id: int):

@@ -12,6 +12,7 @@ def main_menu() -> types.InlineKeyboardMarkup:
         types.InlineKeyboardButton(M.BTN_CUSTOMERS,   callback_data="menu:customers"),
         types.InlineKeyboardButton(M.BTN_BROADCAST,   callback_data="menu:broadcast"),
         types.InlineKeyboardButton(M.BTN_BACKUP,      callback_data="menu:backup"),
+        types.InlineKeyboardButton(M.BTN_SET_BRAND,   callback_data="menu:brand"),
         types.InlineKeyboardButton(M.BTN_LANGUAGE,    callback_data="menu:lang"),
     )
     return kb
@@ -94,6 +95,7 @@ def key_menu(server_id: int) -> types.InlineKeyboardMarkup:
         types.InlineKeyboardButton(M.BTN_SHARE_KEY,   callback_data=f"key:share_select:{server_id}"),
         types.InlineKeyboardButton(M.BTN_ASSIGN_CUST, callback_data=f"key:assign_select:{server_id}"),
         types.InlineKeyboardButton(M.BTN_SET_DOMAIN,  callback_data=f"key:domain:{server_id}"),
+        types.InlineKeyboardButton(M.BTN_EDIT_NOTE,   callback_data=f"key:note_select:{server_id}"),
         types.InlineKeyboardButton(M.BACK,            callback_data="menu:keys"),
     )
     return kb

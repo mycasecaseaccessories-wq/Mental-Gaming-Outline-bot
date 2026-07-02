@@ -27,3 +27,14 @@ def set_lang(lang: str):
     d = _load()
     d["lang"] = lang
     _save(d)
+
+
+def get_brand() -> str:
+    """Global brand label appended to access keys (shown in customer's Outline app)."""
+    return _load().get("brand", "")
+
+
+def set_brand(brand: str):
+    d = _load()
+    d["brand"] = brand
+    _save(d)

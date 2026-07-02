@@ -1,0 +1,22 @@
+Act as an expert Python developer specialized in Telegram bots and Outline VPN management. I want to build an Admin-only Outline VPN Management Telegram Bot on Replit. 
+
+Please combine the best management features from these 4 open-source repositories as references:
+1. https://github.com/LateNightKid/telegram-bot-for-outline-vpn (For base architecture and inline keyboards)
+2. https://github.com/0xb1b1/outlinegram (For robust Outline API integration)
+3. https://github.com/TheBrainAir/outline-vpn-bot (For time-based key expiry)
+4. https://github.com/AhmadiHosein/Outline-Telegram-bot (For data usage tracking)
+
+Tech Stack: 
+- Python (Use `pyTelegramBotAPI` or `aiogram` - whichever is best for Replit)
+- `outline-vpn-api` for server communication
+- SQLite for database (storing servers and key records)
+- Flask + background thread (for Replit keep-alive ping)
+
+Key Features Required (Strictly Admin-Only):
+1. Admin Authentication: The bot must only respond to a specific ADMIN_USER_ID defined in environment variables. It should ignore commands from any other users.
+2. Server Management: Admin can securely add multiple Outline servers (via API URL and Cert SHA256), list added servers, and delete them.
+3. Advanced Key Management: Admin can create new keys with custom names. Admin should also have the option to set a GB data limit and/or an expiry duration (e.g., 1 month, 6 months) for each key, so the bot automatically disables or removes the key when the limit/time is reached.
+4. Usage Tracking: Admin can check the current data usage (GB consumed) of specific keys.
+5. UI & Language: All bot responses, inline button texts, and menus must be translated into the Myanmar (Burmese) language. The interface should be a highly efficient, click-based inline menu system.
+
+Please generate the complete project structure for Replit, including `main.py`, database setup, and a `requirements.txt` file. Make sure the code reads environment variables (TELEGRAM_BOT_TOKEN and ADMIN_USER_ID) properly from Replit Secrets. Provide the complete initial working code.

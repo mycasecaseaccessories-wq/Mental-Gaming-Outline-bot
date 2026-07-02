@@ -86,6 +86,7 @@ def key_menu(server_id: int) -> types.InlineKeyboardMarkup:
     kb.add(
         types.InlineKeyboardButton(M.BTN_CREATE_KEY,  callback_data=f"key:create:{server_id}"),
         types.InlineKeyboardButton(M.BTN_LIST_KEYS,   callback_data=f"key:list:{server_id}"),
+        types.InlineKeyboardButton(M.BTN_VIEW_KEY,    callback_data=f"key:view_select:{server_id}"),
         types.InlineKeyboardButton(M.BTN_DELETE_KEY,  callback_data=f"key:del_select:{server_id}"),
         types.InlineKeyboardButton(M.BTN_KEY_USAGE,   callback_data=f"key:usage_select:{server_id}"),
         types.InlineKeyboardButton(M.BTN_TRAFFIC_ALL, callback_data=f"key:traffic_all:{server_id}"),

@@ -517,6 +517,38 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
             )
         _edit_or_send(bot, call, text, kb.key_menu(server_id))
 
+    # ── Key: view existing access URL ──────────────────────────────────────
+    elif data.startswith("key:view_select:"):
+        server_id = int(data.split(":")[2])
+        keys = db.get_keys_by_server(server_id)
+        if not keys:
+            _edit_or_send(bot, call, M.NO_RECORDS, kb.key_menu(server_id))
+            return
+        _edit_or_send(bot, call, M.SELECT_KEY_VIEW, kb.key_list_keyboard(keys, "view", server_id))
+
+    elif data.startswith("key:view:"):
+        parts = data.split(":", 3)
+        server_id, key_id = int(parts[2]), parts[3]
+        server = db.get_server(server_id)
+        if not server:
+            _edit_or_send(bot, call, M.ERROR, kb.key_menu(server_id))
+            return
+        key_rec = db.get_key_record_by_vpn_id(server_id, key_id)
+        name = (key_rec["name"] if key_rec else None) or key_id
+        ok, url, err = oc.get_key_access_url(server["api_url"], server["cert_sha256"], key_id)
+        if ok:
+            _edit_or_send(
+                bot, call,
+                M.KEY_VIEW_TEXT.format(name=name, url=url),
+                kb.back_to_key_menu(server_id),
+            )
+        else:
+            _edit_or_send(
+                bot, call,
+                M.KEY_VIEW_FAIL.format(error=err),
+                kb.back_to_key_menu(server_id),
+            )
+
     # ── Key: delete ────────────────────────────────────────────────────────
     elif data.startswith("key:del_select:"):
         server_id = int(data.split(":")[2])

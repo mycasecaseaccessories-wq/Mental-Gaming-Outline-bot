@@ -168,6 +168,7 @@ MY: dict[str, str] = {
     "KEY_MENU_TEXT": "🔑 <b>သော့ စီမံခန့်ခွဲမှု</b> — {server}\n\nကျေးဇူးပြု၍ ရွေးချယ်ပါ:",
     "BTN_CREATE_KEY":    "➕ သော့ အသစ် ဖန်တီးရန်",
     "BTN_LIST_KEYS":     "📋 သော့ စာရင်း",
+    "BTN_VIEW_KEY":      "🔑 Key ပြန်ကြည့်ရန်",
     "BTN_DELETE_KEY":    "🗑️ သော့ ဖျက်ရန်",
     "BTN_KEY_USAGE":     "📊 Traffic Report",
     "BTN_PAYMENTS":      "💰 ငွေပေးချေမှု မှတ်တမ်း",
@@ -271,6 +272,14 @@ MY: dict[str, str] = {
         "🔗 Customer ကို ဤ link ပေးပို့ပါ:\n"
         "<code>{url}</code>"
     ),
+    # View existing key access URL
+    "SELECT_KEY_VIEW": "🔑 ကြည့်ရှုမည့် သော့ကို ရွေးချယ်ပါ:",
+    "KEY_VIEW_TEXT": (
+        "🔑 <b>{name}</b>\n\n"
+        "အောက်ပါ key ကို ကူးယူ၍ Outline app ထဲ ထည့်ပါ:\n\n"
+        "<code>{url}</code>"
+    ),
+    "KEY_VIEW_FAIL": "⚠️ ဆာဗာမှ key ကို ပြန်မရနိုင်ပါ။\n\n{error}",
     # Payment
     "PAYMENT_MENU_TEXT": (
         "💰 <b>ငွေပေးချေမှု မှတ်တမ်း</b> — {name}\n\n"
@@ -511,6 +520,7 @@ EN: dict[str, str] = {
     "KEY_MENU_TEXT": "🔑 <b>Key Management</b> — {server}\n\nPlease choose an option:",
     "BTN_CREATE_KEY":  "➕ Create New Key",
     "BTN_LIST_KEYS":   "📋 Key List",
+    "BTN_VIEW_KEY":    "🔑 View Key",
     "BTN_DELETE_KEY":  "🗑️ Delete Key",
     "BTN_KEY_USAGE":   "📊 Traffic Report",
     "BTN_PAYMENTS":    "💰 Payment Records",
@@ -614,6 +624,14 @@ EN: dict[str, str] = {
         "🔗 Send this link to your customer:\n"
         "<code>{url}</code>"
     ),
+    # View existing key access URL
+    "SELECT_KEY_VIEW": "🔑 Select the key to view:",
+    "KEY_VIEW_TEXT": (
+        "🔑 <b>{name}</b>\n\n"
+        "Copy the key below and paste it into the Outline app:\n\n"
+        "<code>{url}</code>"
+    ),
+    "KEY_VIEW_FAIL": "⚠️ Could not fetch the key from the server.\n\n{error}",
     # Payment
     "PAYMENT_MENU_TEXT": (
         "💰 <b>Payment Records</b> — {name}\n\n"

@@ -67,6 +67,19 @@ def remove_data_limit(api_url: str, cert_sha256: str, key_id: str) -> bool:
         return False
 
 
+def get_key_access_url(api_url: str, cert_sha256: str, key_id: str) -> tuple[bool, str, str]:
+    """Return (ok, access_url, error) for a single key."""
+    try:
+        client = get_client(api_url, cert_sha256)
+        key = client.get_key(key_id)
+        url = getattr(key, "access_url", "") or ""
+        if not url:
+            return False, "", "access_url not found"
+        return True, url, ""
+    except Exception as e:
+        return False, "", str(e)
+
+
 def set_hostname(api_url: str, cert_sha256: str, hostname: str) -> tuple[bool, str]:
     """Set the hostname/domain used in generated access keys. Returns (ok, error)."""
     try:

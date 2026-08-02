@@ -1,0 +1,234 @@
+Phase 1: Customer UI Layer Development
+
+Project:
+Outline VPN Telegram Bot
+
+Goal:
+Build a complete customer-facing UI while keeping the existing Admin Panel, database, key management, and server logic unchanged.
+
+Important:
+Do not rewrite the existing architecture.
+Do not remove admin features.
+Extend the current codebase.
+
+Current system:
+- Admin Panel already exists.
+- Admin users are detected by ADMIN_IDS.
+- Normal users are stored in database.
+- VPN key assignment system already exists.
+
+Required changes:
+
+## 1. Fix /start User Flow
+
+Update /start handler:
+
+Logic:
+
+if user.id in ADMIN_IDS:
+    show Admin Panel
+
+else:
+    register/update customer profile
+    show Customer Main Menu
+
+
+Remove VPN key checking from /start.
+
+Users without VPN keys must still enter the bot.
+
+Do NOT show:
+"No key assigned"
+
+during /start.
+
+---
+
+## 2. Create Customer Main Menu
+
+Create a user keyboard:
+
+Buttons:
+
+🛒 Buy VPN
+🎁 Free Trial
+
+🔑 My Keys
+💰 Wallet
+
+👤 Profile
+🎫 Support
+
+
+The menu should always be available for normal users.
+
+---
+
+## 3. My Keys Feature
+
+Create My Keys handler.
+
+When user clicks:
+
+🔑 My Keys
+
+Check database for user's VPN keys.
+
+If no keys:
+
+Show:
+
+📭 You don't have any VPN keys yet.
+
+Please purchase a VPN package or claim a free trial.
+
+If keys exist:
+
+Display:
+
+🔑 VPN Key Information
+
+Server:
+Country:
+Data Remaining:
+Expiration Date:
+Status:
+
+---
+
+## 4. Profile Feature
+
+Create Profile page.
+
+Show:
+
+👤 User Profile
+
+Telegram ID:
+Username:
+Join Date:
+Total Purchased Keys:
+Wallet Balance:
+
+---
+
+## 5. Wallet Feature
+
+Create Wallet page.
+
+Show:
+
+💰 Wallet Balance
+
+Current Balance:
+MMK
+
+Buttons:
+
+➕ Top Up
+📜 Transaction History
+
+
+Do not implement payment yet.
+Create the UI structure only.
+
+---
+
+## 6. Buy VPN Feature
+
+Create Buy VPN page.
+
+Structure:
+
+🛒 Buy VPN
+
+Show available packages from database/config.
+
+Example:
+
+1GB - xxx MMK
+5GB - xxx MMK
+10GB - xxx MMK
+
+Buttons:
+
+Select Package
+
+Payment flow will be added in Phase 2.
+
+---
+
+## 7. Free Trial Feature
+
+Create Free Trial page.
+
+Requirements:
+
+- Check if user already claimed free trial.
+- If available:
+    generate trial request
+- If already used:
+    show:
+
+🎁 Free Trial already claimed.
+
+Keep the logic modular because admin control will be added later.
+
+---
+
+## 8. Support Feature
+
+Create support page.
+
+Show:
+
+🎫 Support
+
+Contact:
+@admin_username
+
+Make username configurable from config.py or environment variables.
+
+---
+
+## 9. Code Structure
+
+Keep code clean:
+
+handlers/
+    start.py
+    user.py
+    admin.py
+
+keyboards/
+    user_keyboard.py
+    admin_keyboard.py
+
+services/
+    vpn_service.py
+    wallet_service.py
+
+Do not put all code in one file.
+
+---
+
+## 10. Compatibility Requirements
+
+After implementation:
+
+Admin:
+- /start → Admin Panel
+
+Normal User:
+- /start → Customer Menu
+
+User without VPN key:
+- Can browse all menus
+
+User with VPN key:
+- Can view key information
+
+
+Test both admin and normal user flows.
+
+Do not change existing database schema unless required.

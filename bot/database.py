@@ -116,6 +116,7 @@ def _migrate():
         ("share_token",     "TEXT"),
         ("customer_tg_id",  "INTEGER"),
         ("note",            "TEXT"),
+        ("warning_sent",    "INTEGER DEFAULT 0"),
     ]
     conn = get_conn()
     try:
@@ -307,8 +308,16 @@ def set_key_disabled(server_id: int, key_id: str, disabled: bool):
 def set_key_expiry(server_id: int, key_id: str, expiry_date: str | None):
     with get_conn() as conn:
         conn.execute(
-            "UPDATE keys SET expiry_date = ? WHERE server_id = ? AND key_id = ?",
+            "UPDATE keys SET expiry_date = ?, warning_sent = 0 WHERE server_id = ? AND key_id = ?",
             (expiry_date, server_id, key_id),
+        )
+
+
+def set_key_warning_sent(server_id: int, key_id: str, sent: bool):
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE keys SET warning_sent = ? WHERE server_id = ? AND key_id = ?",
+            (1 if sent else 0, server_id, key_id),
         )
 
 

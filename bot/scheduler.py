@@ -54,8 +54,8 @@ def _check_keys():
             if expiry_dt:
                 days_left = (expiry_dt - now).days
 
-                # Warning: 3 days before expiry
-                if 0 < days_left <= 3:
+                # Warning: 3 days before expiry (send only once)
+                if 0 < days_left <= 3 and not row.get("warning_sent"):
                     _notify(
                         M.KEY_EXPIRY_WARNING.format(
                             server=server_name,
@@ -69,6 +69,7 @@ def _check_keys():
                             cust_id,
                             M.CUSTOMER_KEY_WARNING.format(name=name, days=days_left),
                         )
+                    db.set_key_warning_sent(server_id, key_id, True)
 
                 # Expired
                 if now >= expiry_dt:

@@ -8,7 +8,6 @@ def main_menu() -> types.InlineKeyboardMarkup:
     kb.add(
         types.InlineKeyboardButton(M.BTN_SERVER_MGMT,  callback_data="menu:servers"),
         types.InlineKeyboardButton(M.BTN_KEY_MGMT,     callback_data="menu:keys"),
-        types.InlineKeyboardButton(M.BTN_ALL_PAYMENTS, callback_data="pay:all"),
         types.InlineKeyboardButton(M.BTN_ADMINS,       callback_data="menu:admins"),
         types.InlineKeyboardButton(M.BTN_CUSTOMERS,    callback_data="menu:customers"),
         types.InlineKeyboardButton(M.BTN_BROADCAST,    callback_data="menu:broadcast"),
@@ -92,7 +91,8 @@ def key_menu(server_id: int) -> types.InlineKeyboardMarkup:
         types.InlineKeyboardButton(M.BTN_DELETE_KEY,  callback_data=f"key:del_select:{server_id}"),
         types.InlineKeyboardButton(M.BTN_KEY_USAGE,   callback_data=f"key:usage_select:{server_id}"),
         types.InlineKeyboardButton(M.BTN_TRAFFIC_ALL, callback_data=f"key:traffic_all:{server_id}"),
-        types.InlineKeyboardButton(M.BTN_PAYMENTS,    callback_data=f"key:pay_select:{server_id}"),
+        types.InlineKeyboardButton(M.BTN_PAYMENTS,     callback_data=f"key:pay_select:{server_id}"),
+        types.InlineKeyboardButton(M.BTN_ALL_PAYMENTS, callback_data="pay:all"),
         types.InlineKeyboardButton(M.BTN_SHARE_KEY,   callback_data=f"key:share_select:{server_id}"),
         types.InlineKeyboardButton(M.BTN_ASSIGN_CUST, callback_data=f"key:assign_select:{server_id}"),
         types.InlineKeyboardButton(M.BTN_SET_DOMAIN,  callback_data=f"key:domain:{server_id}"),

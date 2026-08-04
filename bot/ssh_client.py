@@ -17,11 +17,31 @@ _ACCESS_PATHS = [
     "/outline/access.txt",
 ]
 
-_INSTALL_SCRIPT = (
+_OUTLINE_INSTALL_CMD = (
     "wget -qO- https://raw.githubusercontent.com/Jigsaw-Code/"
     "outline-server/master/src/server_manager/install_scripts/"
     "install_server.sh | bash 2>&1"
 )
+
+# Pre-install Docker on RHEL/AlmaLinux/Rocky systems where get.docker.com fails.
+# Detects the distro from /etc/os-release and installs Docker via the official
+# Docker RHEL repo if docker is not already present.
+_DOCKER_PREINSTALL = """\
+if ! command -v docker &>/dev/null; then
+  . /etc/os-release 2>/dev/null
+  ID_LOWER=$(echo "${ID}" | tr '[:upper:]' '[:lower:]')
+  if echo "${ID_LOWER} ${ID_LIKE:-}" | grep -qE 'rhel|almalinux|rocky|centos|fedora'; then
+    echo '>>> Detected RHEL-based OS: installing Docker via official repo...'
+    dnf -y install dnf-plugins-core 2>&1
+    dnf config-manager --add-repo https://download.docker.com/linux/rhel/docker-ce.repo 2>&1
+    dnf -y install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin 2>&1
+    systemctl start docker && systemctl enable docker 2>&1
+    echo '>>> Docker pre-install done.'
+  fi
+fi
+"""
+
+_INSTALL_SCRIPT = _DOCKER_PREINSTALL + _OUTLINE_INSTALL_CMD
 
 
 def _load_pkey(key_str: str):

@@ -6,14 +6,15 @@ import messages as M
 def main_menu() -> types.InlineKeyboardMarkup:
     kb = types.InlineKeyboardMarkup(row_width=1)
     kb.add(
-        types.InlineKeyboardButton(M.BTN_SERVER_MGMT, callback_data="menu:servers"),
-        types.InlineKeyboardButton(M.BTN_KEY_MGMT,    callback_data="menu:keys"),
-        types.InlineKeyboardButton(M.BTN_ADMINS,      callback_data="menu:admins"),
-        types.InlineKeyboardButton(M.BTN_CUSTOMERS,   callback_data="menu:customers"),
-        types.InlineKeyboardButton(M.BTN_BROADCAST,   callback_data="menu:broadcast"),
-        types.InlineKeyboardButton(M.BTN_BACKUP,      callback_data="menu:backup"),
-        types.InlineKeyboardButton(M.BTN_SET_BRAND,   callback_data="menu:brand"),
-        types.InlineKeyboardButton(M.BTN_LANGUAGE,    callback_data="menu:lang"),
+        types.InlineKeyboardButton(M.BTN_SERVER_MGMT,  callback_data="menu:servers"),
+        types.InlineKeyboardButton(M.BTN_KEY_MGMT,     callback_data="menu:keys"),
+        types.InlineKeyboardButton(M.BTN_ALL_PAYMENTS, callback_data="pay:all"),
+        types.InlineKeyboardButton(M.BTN_ADMINS,       callback_data="menu:admins"),
+        types.InlineKeyboardButton(M.BTN_CUSTOMERS,    callback_data="menu:customers"),
+        types.InlineKeyboardButton(M.BTN_BROADCAST,    callback_data="menu:broadcast"),
+        types.InlineKeyboardButton(M.BTN_BACKUP,       callback_data="menu:backup"),
+        types.InlineKeyboardButton(M.BTN_SET_BRAND,    callback_data="menu:brand"),
+        types.InlineKeyboardButton(M.BTN_LANGUAGE,     callback_data="menu:lang"),
     )
     return kb
 
@@ -244,6 +245,10 @@ def payment_menu(server_id: int, key_id: str) -> types.InlineKeyboardMarkup:
         types.InlineKeyboardButton(
             M.BTN_VIEW_PAYMENTS,
             callback_data=f"pay:list:{server_id}:{key_id}",
+        ),
+        types.InlineKeyboardButton(
+            M.BTN_ALL_PAYMENTS,
+            callback_data="pay:all",
         ),
         types.InlineKeyboardButton(M.BACK, callback_data=f"key:menu:{server_id}"),
     )

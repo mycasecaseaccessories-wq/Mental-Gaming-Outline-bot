@@ -189,6 +189,7 @@ MY: dict[str, str] = {
     "BTN_DELETE_KEY":    "🗑️ သော့ ဖျက်ရန်",
     "BTN_KEY_USAGE":     "📊 Traffic Report",
     "BTN_PAYMENTS":      "💰 ငွေပေးချေမှု မှတ်တမ်း",
+    "BTN_ALL_PAYMENTS":  "💰 ငွေပေးချေမှု အားလုံး",
     "BTN_SHARE_KEY":     "📤 Share Link",
     "BTN_ASSIGN_CUST":   "👤 Customer သတ်မှတ်ရန်",
     "BTN_SET_DOMAIN":    "🌐 Domain သတ်မှတ်ရန်",
@@ -319,11 +320,15 @@ MY: dict[str, str] = {
     "BTN_VIEW_PAYMENTS": "📋 မှတ်တမ်း ကြည့်ရန်",
     "ASK_PAYMENT_AMOUNT": "💰 ငွေပမာဏ ထည့်ပါ (MMK):\n\n(ဥပမာ: 5000 / 10000)",
     "ASK_PAYMENT_NOTE":   "📝 မှတ်ချက် ထည့်ပါ (မထည့်ချင်ရင် <code>-</code> ပို့ပါ):",
-    "PAYMENT_ADDED":      "✅ ငွေပေးချေမှု မှတ်တမ်း ထည့်ပြီးပြီ — {amount} MMK",
+    "PAYMENT_ADDED":      "✅ ငွေပေးချေမှု မှတ်တမ်း ထည့်ပြီးပြီ — {amount} MMK\n💰 <b>{name}</b> စုစုပေါင်း: <b>{total} MMK</b>",
     "PAYMENT_LIST_HEADER": "💰 <b>ငွေပေးချေမှု မှတ်တမ်း</b> — {name}:\n\n",
     "PAYMENT_ITEM": "💵 <b>{amount} {currency}</b> — {date}\n   📝 {note}\n\n",
     "PAYMENT_TOTAL":      "💰 <b>စုစုပေါင်း:</b> {total} MMK",
     "NO_PAYMENTS":        "📭 ငွေပေးချေမှု မှတ်တမ်း မရှိသေးပါ။",
+    "ALL_PAYMENTS_HEADER": "💰 <b>ငွေပေးချေမှု အားလုံး</b>\n\n",
+    "ALL_PAYMENTS_KEY_ROW": "🔑 <b>{name}</b> — {total} MMK ({count} ကြိမ်)\n",
+    "ALL_PAYMENTS_GRAND":   "\n━━━━━━━━━━━━━━━\n💎 <b>Grand Total: {grand} MMK</b>",
+    "NO_ALL_PAYMENTS":     "📭 ငွေပေးချေမှု မှတ်တမ်း တစ်ခုမျှ မရှိသေးပါ။",
     # Admin management
     "ADMIN_MENU_TEXT": (
         "👮 <b>Admin စီမံခန့်ခွဲမှု</b>\n\n"
@@ -585,6 +590,7 @@ EN: dict[str, str] = {
     "BTN_DELETE_KEY":  "🗑️ Delete Key",
     "BTN_KEY_USAGE":   "📊 Traffic Report",
     "BTN_PAYMENTS":    "💰 Payment Records",
+    "BTN_ALL_PAYMENTS": "💰 All Payments",
     "BTN_SHARE_KEY":   "📤 Share Link",
     "BTN_ASSIGN_CUST": "👤 Assign Customer",
     "BTN_SET_DOMAIN":  "🌐 Set Domain",
@@ -715,11 +721,15 @@ EN: dict[str, str] = {
     "BTN_VIEW_PAYMENTS":  "📋 View Records",
     "ASK_PAYMENT_AMOUNT": "💰 Enter payment amount (MMK):\n\n(e.g. 5000 / 10000)",
     "ASK_PAYMENT_NOTE":   "📝 Enter a note (send <code>-</code> to skip):",
-    "PAYMENT_ADDED":      "✅ Payment recorded — {amount} MMK",
+    "PAYMENT_ADDED":      "✅ Payment recorded — {amount} MMK\n💰 <b>{name}</b> total: <b>{total} MMK</b>",
     "PAYMENT_LIST_HEADER": "💰 <b>Payment Records</b> — {name}:\n\n",
     "PAYMENT_ITEM":        "💵 <b>{amount} {currency}</b> — {date}\n   📝 {note}\n\n",
     "PAYMENT_TOTAL":       "💰 <b>Total:</b> {total} MMK",
     "NO_PAYMENTS":         "📭 No payment records yet.",
+    "ALL_PAYMENTS_HEADER": "💰 <b>All Payment Records</b>\n\n",
+    "ALL_PAYMENTS_KEY_ROW": "🔑 <b>{name}</b> — {total} MMK ({count} record(s))\n",
+    "ALL_PAYMENTS_GRAND":   "\n━━━━━━━━━━━━━━━\n💎 <b>Grand Total: {grand} MMK</b>",
+    "NO_ALL_PAYMENTS":     "📭 No payment records found.",
     # Admin management
     "ADMIN_MENU_TEXT": (
         "👮 <b>Admin Management</b>\n\n"

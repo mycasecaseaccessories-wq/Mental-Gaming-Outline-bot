@@ -722,6 +722,23 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
         msg = bot.send_message(call.message.chat.id, M.ASK_PAYMENT_AMOUNT, parse_mode="HTML")
         bot.register_next_step_handler(msg, _step_payment_amount, bot)
 
+    elif data == "pay:all":
+        summary = db.get_payment_summary_by_key()
+        if not summary:
+            _edit_or_send(bot, call, M.NO_ALL_PAYMENTS, kb.main_menu())
+            return
+        text = M.ALL_PAYMENTS_HEADER
+        grand = 0.0
+        for row in summary:
+            text += M.ALL_PAYMENTS_KEY_ROW.format(
+                name=row["key_name"] or "—",
+                total=int(row["total"]),
+                count=row["count"],
+            )
+            grand += row["total"]
+        text += M.ALL_PAYMENTS_GRAND.format(grand=int(grand))
+        _edit_or_send(bot, call, text, kb.main_menu())
+
     elif data.startswith("pay:list:"):
         parts = data.split(":", 3)
         server_id, key_id = int(parts[2]), parts[3]
@@ -1303,9 +1320,15 @@ def _step_payment_note(message: telebot.types.Message, bot: telebot.TeleBot):
         amount=p.get("amount", 0),
         note=note,
     )
+    key_db_id = p.get("key_db_id")
+    key_total = db.get_payment_total_by_key_id(key_db_id) if key_db_id else 0.0
     _send(
         bot, message.chat.id,
-        M.PAYMENT_ADDED.format(amount=int(p.get("amount", 0))),
+        M.PAYMENT_ADDED.format(
+            amount=int(p.get("amount", 0)),
+            name=p.get("key_name", key_id),
+            total=int(key_total),
+        ),
         kb.payment_menu(server_id, key_id),
     )
 

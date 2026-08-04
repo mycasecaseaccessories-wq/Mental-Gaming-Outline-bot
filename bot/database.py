@@ -407,8 +407,33 @@ def get_payments_by_key(key_db_id: int):
 def get_all_payments():
     with get_conn() as conn:
         return conn.execute(
-            "SELECT * FROM payments ORDER BY paid_at DESC LIMIT 50"
+            "SELECT * FROM payments ORDER BY paid_at DESC LIMIT 200"
         ).fetchall()
+
+
+def get_payment_summary_by_key():
+    """Return per-key totals: [{key_name, total, count}] sorted by total desc."""
+    with get_conn() as conn:
+        return conn.execute(
+            """
+            SELECT key_name,
+                   SUM(CASE WHEN currency='MMK' THEN amount ELSE 0 END) AS total,
+                   COUNT(*) AS count
+            FROM payments
+            GROUP BY key_name
+            ORDER BY total DESC
+            """
+        ).fetchall()
+
+
+def get_payment_total_by_key_id(key_db_id: int) -> float:
+    """Return cumulative MMK total for a single key."""
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT SUM(amount) FROM payments WHERE key_db_id=? AND currency='MMK'",
+            (key_db_id,),
+        ).fetchone()
+        return float(row[0] or 0)
 
 
 # ── Customers ──────────────────────────────────────────────────────────────

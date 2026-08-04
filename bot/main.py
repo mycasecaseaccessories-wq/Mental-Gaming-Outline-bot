@@ -14,7 +14,7 @@ import handlers
 import messages as M
 import scheduler as sched
 import settings_store as ss
-from config import ADMIN_USER_ID, BOT_TOKEN, CHECK_INTERVAL_MINUTES, FLASK_PORT
+from config import ADMIN_USER_ID, BOT_TOKEN, CHECK_INTERVAL_MINUTES, DIGEST_INTERVAL_HOURS, FLASK_PORT
 
 logging.basicConfig(
     level=logging.INFO,
@@ -294,7 +294,7 @@ def main():
     handlers.register(bot)
 
     logger.info("Starting scheduler…")
-    sched.start_scheduler(bot, ADMIN_USER_ID, CHECK_INTERVAL_MINUTES)
+    sched.start_scheduler(bot, ADMIN_USER_ID, CHECK_INTERVAL_MINUTES, DIGEST_INTERVAL_HOURS)
 
     logger.info(f"Starting Flask on port {FLASK_PORT}…")
     threading.Thread(target=run_flask, daemon=True).start()

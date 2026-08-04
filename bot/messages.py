@@ -422,6 +422,21 @@ MY: dict[str, str] = {
         "သက်တမ်းတိုးလိုပါက Admin ကို ဆက်သွယ်ပါ။"
     ),
     "DAILY_TRAFFIC_REPORT": "📊 <b>နေ့စဥ် Traffic Report</b>\n\n{content}",
+    "EXPIRY_DIGEST": (
+        "🗒️ <b>Key Status Digest</b> ({interval}နာရီ တစ်ကြိမ်)\n"
+        "🕐 {time} UTC\n\n"
+        "{content}"
+    ),
+    "EXPIRY_DIGEST_EMPTY": (
+        "✅ <b>Key Status Digest</b>\n"
+        "🕐 {time} UTC\n\n"
+        "ကုန်ဆုံး / သတိပေး / ဖျက်ထားသော key မရှိပါ။"
+    ),
+    "DIGEST_SECTION_EXPIRED_DELETED": "🗑️ <b>ကုန်ဆုံး → ဖျက်လိုက်ပြီ</b>\n{items}\n",
+    "DIGEST_SECTION_RENEWED":         "🔄 <b>Auto-Renew လုပ်ပြီး</b>\n{items}\n",
+    "DIGEST_SECTION_LIMIT_DELETED":   "🚫 <b>ဒေတာကျော် → ဖျက်လိုက်ပြီ</b>\n{items}\n",
+    "DIGEST_SECTION_WARNING":         "⏰ <b>သက်တမ်း ကုန်တော့မည် (၇ ရက်အတွင်း)</b>\n{items}\n",
+    "DIGEST_ITEM":                    "  • <b>{name}</b> ({server}){extra}\n",
     # Customer self-service
     "CUSTOMER_WELCOME": (
         "👋 <b>မင်္ဂလာပါ!</b>\n\n"
@@ -803,6 +818,21 @@ EN: dict[str, str] = {
         "Contact the admin to renew."
     ),
     "DAILY_TRAFFIC_REPORT": "📊 <b>Daily Traffic Report</b>\n\n{content}",
+    "EXPIRY_DIGEST": (
+        "🗒️ <b>Key Status Digest</b> (every {interval}h)\n"
+        "🕐 {time} UTC\n\n"
+        "{content}"
+    ),
+    "EXPIRY_DIGEST_EMPTY": (
+        "✅ <b>Key Status Digest</b>\n"
+        "🕐 {time} UTC\n\n"
+        "No expired / warned / deleted keys."
+    ),
+    "DIGEST_SECTION_EXPIRED_DELETED": "🗑️ <b>Expired → Deleted</b>\n{items}\n",
+    "DIGEST_SECTION_RENEWED":         "🔄 <b>Auto-Renewed</b>\n{items}\n",
+    "DIGEST_SECTION_LIMIT_DELETED":   "🚫 <b>Over limit → Deleted</b>\n{items}\n",
+    "DIGEST_SECTION_WARNING":         "⏰ <b>Expiring within 7 days</b>\n{items}\n",
+    "DIGEST_ITEM":                    "  • <b>{name}</b> ({server}){extra}\n",
     # Customer self-service
     "CUSTOMER_WELCOME": (
         "👋 <b>Welcome!</b>\n\n"

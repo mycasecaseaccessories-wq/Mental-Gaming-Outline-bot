@@ -51,12 +51,52 @@ MY: dict[str, str] = {
     "MAIN_MENU_TEXT": "🏠 <b>ပင်မ မီနူး</b>\n\nကျေးဇူးပြု၍ ရွေးချယ်ပါ:",
     "BTN_SERVER_MGMT":  "🖥️ ဆာဗာ စီမံခန့်ခွဲမှု",
     "BTN_KEY_MGMT":     "🔑 သော့ စီမံခန့်ခွဲမှု",
+    "BTN_PACKAGES":     "📦 Package စီမံခန့်ခွဲမှု",
     "BTN_LANGUAGE":     "🌐 ဘာသာစကား",
     "BTN_ADMINS":       "👮 Admin စီမံခန့်ခွဲမှု",
     "BTN_CUSTOMERS":    "👥 Customer များ",
     "BTN_BROADCAST":    "📢 Broadcast Message",
     "BTN_BACKUP":       "💾 Backup ယူရန်",
     "BTN_SET_BRAND":    "🏷️ Brand သတ်မှတ်ရန်",
+    # Packages (admin)
+    "PACKAGE_MENU_TEXT":    "📦 <b>Package စီမံခန့်ခွဲမှု</b>\n\nကျေးဇူးပြု၍ ရွေးချယ်ပါ:",
+    "BTN_CREATE_PACKAGE":   "➕ Package အသစ် ဖန်တီးရန်",
+    "BTN_LIST_PACKAGES":    "📋 Package စာရင်း",
+    "ASK_PKG_SERVER":       "📦 <b>Package Server ရွေးပါ</b>\n\nဤ Package မှ Key ဖန်တီးမည့် Server ကို ရွေးပါ:",
+    "ASK_PKG_NAME":         "📦 Package အမည် ရိုက်ထည့်ပါ:\n\n(ဥပမာ: <code>7 Days Basic</code> / <code>30 Days Pro</code>)",
+    "ASK_PKG_PRICE":        "💰 ဈေးနှုန်း (MMK) ထည့်ပါ:\n\n(ဥပမာ: <code>3000</code> / <code>8000</code>)",
+    "ASK_PKG_DURATION":     "📅 သက်တမ်း (ရက်) ထည့်ပါ:\n\n(ဥပမာ: <code>7</code> / <code>30</code>)",
+    "ASK_PKG_DATA_LIMIT":   "💾 Data Limit (GB) ထည့်ပါ — မသတ်မှတ်ရင် <code>-</code> ပို့ပါ:\n\n(ဥပမာ: <code>50</code> / <code>100</code>)",
+    "PACKAGE_CREATED":      "✅ Package <b>{name}</b> ဖန်တီးပြီးပြီ\n💰 {price} MMK | 📅 {days} ရက် | 💾 {limit}",
+    "PACKAGE_LIST_HEADER":  "📦 <b>Package စာရင်း</b>\n\n",
+    "PACKAGE_ITEM_ON":      "🟢 <b>{name}</b>\n   💰 {price} MMK | 📅 {days} ရက် | 💾 {limit}\n   🖥️ {server}\n",
+    "PACKAGE_ITEM_OFF":     "🔴 <b>{name}</b> <i>(ပိတ်ထားသည်)</i>\n   💰 {price} MMK | 📅 {days} ရက် | 💾 {limit}\n   🖥️ {server}\n",
+    "NO_PACKAGES_ADMIN":    "📭 Package တစ်ခုမျှ မရှိသေးပါ။ ➕ ဖန်တီးပါ။",
+    "PACKAGE_TOGGLED_ON":   "✅ Package ဖွင့်ပြီးပြီ — Customer မြင်ရမည်",
+    "PACKAGE_TOGGLED_OFF":  "✅ Package ပိတ်ပြီးပြီ — Customer မမြင်ရတော့ဘူး",
+    "PACKAGE_DELETED":      "✅ Package ဖျက်ပြီးပြီ",
+    "BTN_PKG_ON":           "🟢 ဖွင့်",
+    "BTN_PKG_OFF":          "🔴 ပိတ်",
+    "BTN_PKG_DEL":          "🗑️ ဖျက်",
+    # Packages (customer)
+    "BTN_CUSTOMER_PACKAGES": "📦 VPN Package ရွေးရန်",
+    "CUSTOMER_PKG_HEADER":  "📦 <b>VPN Packages</b>\n\nPackage တစ်ခု ရွေးပြီး key ချက်ချင်းရပါမည်:\n\n",
+    "CUSTOMER_PKG_ITEM":    "📦 <b>{name}</b>\n   💰 {price} MMK | 📅 {days} ရက် | 💾 {limit}\n\n",
+    "CUSTOMER_PKG_NONE":    "📭 လက်ရှိ ရရှိနိုင်သော Package မရှိသေးပါ။ Admin ကို ဆက်သွယ်ပါ။",
+    "CUSTOMER_PKG_NO_SERVER": "❌ Package ၏ Server မတွေ့ပါ။ Admin ကို ဆက်သွယ်ပါ။",
+    "CUSTOMER_KEY_FROM_PKG": (
+        "✅ <b>VPN Key ရပြီ!</b>\n\n"
+        "📦 Package: <b>{pkg_name}</b>\n"
+        "📅 သက်တမ်း: <b>{expiry}</b> အထိ\n"
+        "💾 Data Limit: <b>{limit}</b>\n\n"
+        "🔗 <b>Access URL ကူးပါ:</b>\n<code>{access_url}</code>"
+    ),
+    "ADMIN_PKG_KEY_CREATED": (
+        "🔔 <b>Package Key ဖန်တီးပြီ</b>\n\n"
+        "👤 User: {user}\n"
+        "📦 Package: {pkg}\n"
+        "🖥️ Server: {server}"
+    ),
     # Brand
     "BRAND_MENU_TEXT": (
         "🏷️ <b>Brand Label</b>\n\n"
@@ -487,12 +527,52 @@ EN: dict[str, str] = {
     "MAIN_MENU_TEXT": "🏠 <b>Main Menu</b>\n\nPlease choose an option:",
     "BTN_SERVER_MGMT": "🖥️ Server Management",
     "BTN_KEY_MGMT":    "🔑 Key Management",
+    "BTN_PACKAGES":    "📦 Package Management",
     "BTN_LANGUAGE":    "🌐 Language / ဘာသာစကား",
     "BTN_ADMINS":      "👮 Admin Management",
     "BTN_CUSTOMERS":   "👥 Customers",
     "BTN_BROADCAST":   "📢 Broadcast Message",
     "BTN_BACKUP":      "💾 Backup Now",
     "BTN_SET_BRAND":   "🏷️ Set Brand",
+    # Packages (admin)
+    "PACKAGE_MENU_TEXT":    "📦 <b>Package Management</b>\n\nPlease choose an option:",
+    "BTN_CREATE_PACKAGE":   "➕ Create Package",
+    "BTN_LIST_PACKAGES":    "📋 Package List",
+    "ASK_PKG_SERVER":       "📦 <b>Select Server for Package</b>\n\nChoose the server where keys will be created:",
+    "ASK_PKG_NAME":         "📦 Enter package name:\n\n(e.g. <code>7 Days Basic</code> / <code>30 Days Pro</code>)",
+    "ASK_PKG_PRICE":        "💰 Enter price (MMK):\n\n(e.g. <code>3000</code> / <code>8000</code>)",
+    "ASK_PKG_DURATION":     "📅 Enter duration (days):\n\n(e.g. <code>7</code> / <code>30</code>)",
+    "ASK_PKG_DATA_LIMIT":   "💾 Enter data limit (GB) — send <code>-</code> to skip:\n\n(e.g. <code>50</code> / <code>100</code>)",
+    "PACKAGE_CREATED":      "✅ Package <b>{name}</b> created\n💰 {price} MMK | 📅 {days} days | 💾 {limit}",
+    "PACKAGE_LIST_HEADER":  "📦 <b>Package List</b>\n\n",
+    "PACKAGE_ITEM_ON":      "🟢 <b>{name}</b>\n   💰 {price} MMK | 📅 {days} days | 💾 {limit}\n   🖥️ {server}\n",
+    "PACKAGE_ITEM_OFF":     "🔴 <b>{name}</b> <i>(disabled)</i>\n   💰 {price} MMK | 📅 {days} days | 💾 {limit}\n   🖥️ {server}\n",
+    "NO_PACKAGES_ADMIN":    "📭 No packages yet. Press ➕ to create one.",
+    "PACKAGE_TOGGLED_ON":   "✅ Package enabled — customers can see it",
+    "PACKAGE_TOGGLED_OFF":  "✅ Package disabled — hidden from customers",
+    "PACKAGE_DELETED":      "✅ Package deleted",
+    "BTN_PKG_ON":           "🟢 Enable",
+    "BTN_PKG_OFF":          "🔴 Disable",
+    "BTN_PKG_DEL":          "🗑️ Delete",
+    # Packages (customer)
+    "BTN_CUSTOMER_PACKAGES": "📦 Buy VPN Package",
+    "CUSTOMER_PKG_HEADER":  "📦 <b>VPN Packages</b>\n\nSelect a package to get your key instantly:\n\n",
+    "CUSTOMER_PKG_ITEM":    "📦 <b>{name}</b>\n   💰 {price} MMK | 📅 {days} days | 💾 {limit}\n\n",
+    "CUSTOMER_PKG_NONE":    "📭 No packages available yet. Please contact the admin.",
+    "CUSTOMER_PKG_NO_SERVER": "❌ Server not found for this package. Please contact the admin.",
+    "CUSTOMER_KEY_FROM_PKG": (
+        "✅ <b>VPN Key Ready!</b>\n\n"
+        "📦 Package: <b>{pkg_name}</b>\n"
+        "📅 Expires: <b>{expiry}</b>\n"
+        "💾 Data Limit: <b>{limit}</b>\n\n"
+        "🔗 <b>Copy your Access URL:</b>\n<code>{access_url}</code>"
+    ),
+    "ADMIN_PKG_KEY_CREATED": (
+        "🔔 <b>Package Key Created</b>\n\n"
+        "👤 User: {user}\n"
+        "📦 Package: {pkg}\n"
+        "🖥️ Server: {server}"
+    ),
     "BRAND_MENU_TEXT": (
         "🏷️ <b>Brand Label</b>\n\n"
         "Current brand: <b>{brand}</b>\n\n"

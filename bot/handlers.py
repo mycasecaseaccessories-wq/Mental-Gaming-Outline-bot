@@ -387,6 +387,157 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
 
         threading.Thread(target=_do_backup, daemon=True).start()
 
+    # ── Package management (admin) ─────────────────────────────────────────
+    elif data == "menu:packages":
+        _pending.pop(uid, None)
+        _edit_or_send(bot, call, M.PACKAGE_MENU_TEXT, kb.package_admin_menu())
+
+    elif data == "pkg:list":
+        packages = db.get_packages()
+        if not packages:
+            _edit_or_send(bot, call, M.NO_PACKAGES_ADMIN, kb.package_admin_menu())
+            return
+        servers = {s["id"]: s["name"] for s in db.get_servers()}
+        text = M.PACKAGE_LIST_HEADER
+        for p in packages:
+            tpl = M.PACKAGE_ITEM_ON if p["active"] else M.PACKAGE_ITEM_OFF
+            text += tpl.format(
+                name=p["name"],
+                price=f"{p['price']:,}",
+                days=p["duration_days"],
+                limit=_fmt_limit(p["data_limit_gb"]),
+                server=servers.get(p["server_id"], "—"),
+            )
+        _edit_or_send(bot, call, text, kb.package_list_keyboard(packages))
+
+    elif data == "pkg:create":
+        servers = db.get_servers()
+        if not servers:
+            _edit_or_send(bot, call, M.NO_SERVERS, kb.package_admin_menu())
+            return
+        _pending[uid] = {"flow": "pkg_create"}
+        _edit_or_send(bot, call, M.ASK_PKG_SERVER, kb.server_select_for_pkg(servers))
+
+    elif data.startswith("pkg:server:"):
+        server_id = int(data.split(":")[2])
+        p = _pending.get(uid, {})
+        p["server_id"] = server_id
+        p["flow"] = "pkg_create"
+        _pending[uid] = p
+        msg = bot.send_message(call.message.chat.id, M.ASK_PKG_NAME, parse_mode="HTML")
+        bot.register_next_step_handler(msg, _step_pkg_name, bot)
+
+    elif data.startswith("pkg:toggle:"):
+        parts = data.split(":")
+        pkg_id, make_active = int(parts[2]), parts[3] == "1"
+        db.toggle_package(pkg_id, make_active)
+        msg_text = M.PACKAGE_TOGGLED_ON if make_active else M.PACKAGE_TOGGLED_OFF
+        packages = db.get_packages()
+        if not packages:
+            _edit_or_send(bot, call, msg_text + "\n\n" + M.NO_PACKAGES_ADMIN, kb.package_admin_menu())
+        else:
+            servers = {s["id"]: s["name"] for s in db.get_servers()}
+            text = M.PACKAGE_LIST_HEADER
+            for p in packages:
+                tpl = M.PACKAGE_ITEM_ON if p["active"] else M.PACKAGE_ITEM_OFF
+                text += tpl.format(
+                    name=p["name"],
+                    price=f"{p['price']:,}",
+                    days=p["duration_days"],
+                    limit=_fmt_limit(p["data_limit_gb"]),
+                    server=servers.get(p["server_id"], "—"),
+                )
+            _edit_or_send(bot, call, msg_text + "\n\n" + text, kb.package_list_keyboard(packages))
+
+    elif data.startswith("pkg:delete:"):
+        pkg_id = int(data.split(":")[2])
+        db.delete_package(pkg_id)
+        packages = db.get_packages()
+        if not packages:
+            _edit_or_send(bot, call, M.PACKAGE_DELETED + "\n\n" + M.NO_PACKAGES_ADMIN, kb.package_admin_menu())
+        else:
+            servers = {s["id"]: s["name"] for s in db.get_servers()}
+            text = M.PACKAGE_LIST_HEADER
+            for p in packages:
+                tpl = M.PACKAGE_ITEM_ON if p["active"] else M.PACKAGE_ITEM_OFF
+                text += tpl.format(
+                    name=p["name"],
+                    price=f"{p['price']:,}",
+                    days=p["duration_days"],
+                    limit=_fmt_limit(p["data_limit_gb"]),
+                    server=servers.get(p["server_id"], "—"),
+                )
+            _edit_or_send(bot, call, M.PACKAGE_DELETED + "\n\n" + text, kb.package_list_keyboard(packages))
+
+    # ── Package (customer buy) ─────────────────────────────────────────────
+    elif data == "cust:packages":
+        packages = db.get_packages(active_only=True)
+        if not packages:
+            _edit_or_send(bot, call, M.CUSTOMER_PKG_NONE, kb.customer_self_menu())
+            return
+        text = M.CUSTOMER_PKG_HEADER
+        for p in packages:
+            text += M.CUSTOMER_PKG_ITEM.format(
+                name=p["name"],
+                price=f"{p['price']:,}",
+                days=p["duration_days"],
+                limit=_fmt_limit(p["data_limit_gb"]),
+            )
+        _edit_or_send(bot, call, text, kb.customer_packages_keyboard(packages))
+
+    elif data.startswith("cust:buy:"):
+        pkg_id = int(data.split(":")[2])
+        pkg = db.get_package(pkg_id)
+        if not pkg or not pkg["active"]:
+            _edit_or_send(bot, call, M.CUSTOMER_PKG_NONE, kb.customer_self_menu())
+            return
+        server = db.get_server(pkg["server_id"]) if pkg["server_id"] else None
+        if not server:
+            _edit_or_send(bot, call, M.CUSTOMER_PKG_NO_SERVER, kb.customer_self_menu())
+            return
+        user_name = html.escape(call.from_user.full_name or str(uid))
+        key_name  = f"{user_name} — {pkg['name']}"
+        limit_bytes = int(pkg["data_limit_gb"] * 1024 ** 3) if pkg["data_limit_gb"] else None
+        try:
+            vpn_key = oc.create_key(server["api_url"], server["cert_sha256"], key_name, limit_bytes)
+        except Exception as e:
+            _edit_or_send(bot, call, f"❌ Key မဖန်တီးနိုင်ပါ:\n<code>{html.escape(str(e))}</code>", kb.customer_self_menu())
+            return
+        expiry_dt = (datetime.utcnow() + timedelta(days=pkg["duration_days"])).isoformat()
+        db.add_key_record(
+            server_id=server["id"],
+            key_id=str(vpn_key.key_id),
+            name=key_name,
+            data_limit_gb=pkg["data_limit_gb"],
+            expiry_date=expiry_dt,
+        )
+        db.set_key_customer(server["id"], str(vpn_key.key_id), uid)
+        access_url = oc.apply_brand(vpn_key.access_url or "", ss.get_brand())
+        _edit_or_send(
+            bot, call,
+            M.CUSTOMER_KEY_FROM_PKG.format(
+                pkg_name=html.escape(pkg["name"]),
+                expiry=expiry_dt[:10],
+                limit=_fmt_limit(pkg["data_limit_gb"]),
+                access_url=html.escape(access_url or "—"),
+            ),
+            kb.customer_self_menu(),
+        )
+        # Notify admin
+        from config import ADMIN_USER_ID as _ADMIN_ID
+        try:
+            bot.send_message(
+                _ADMIN_ID,
+                M.ADMIN_PKG_KEY_CREATED.format(
+                    user=user_name,
+                    pkg=html.escape(pkg["name"]),
+                    server=html.escape(server["name"]),
+                ),
+                parse_mode="HTML",
+            )
+        except Exception:
+            pass
+
     # ── Server: add (type selector) ────────────────────────────────────────
     elif data == "srv:add":
         _pending.pop(uid, None)
@@ -1271,6 +1422,111 @@ def _step_admin_add(message: telebot.types.Message, bot: telebot.TeleBot):
         return
     db.add_admin(target_uid, None, uid)
     _send(bot, message.chat.id, M.ADMIN_ADDED.format(uid=target_uid), kb.admin_menu())
+
+
+# ══════════════════════════════════════════════════════════════════════════
+#  Package creation steps
+# ══════════════════════════════════════════════════════════════════════════
+
+def _step_pkg_name(message: telebot.types.Message, bot: telebot.TeleBot):
+    uid = message.from_user.id
+    if not _is_admin(uid):
+        return
+    p = _pending.get(uid)
+    if not p or p.get("flow") != "pkg_create":
+        _send(bot, message.chat.id, M.MAIN_MENU_TEXT, kb.main_menu())
+        return
+    if not message.text or message.text.startswith("/"):
+        _pending.pop(uid, None)
+        _send(bot, message.chat.id, M.CANCELLED, kb.package_admin_menu())
+        return
+    p["pkg_name"] = message.text.strip()
+    msg = bot.send_message(message.chat.id, M.ASK_PKG_PRICE, parse_mode="HTML")
+    bot.register_next_step_handler(msg, _step_pkg_price, bot)
+
+
+def _step_pkg_price(message: telebot.types.Message, bot: telebot.TeleBot):
+    uid = message.from_user.id
+    if not _is_admin(uid):
+        return
+    p = _pending.get(uid)
+    if not p or p.get("flow") != "pkg_create":
+        _send(bot, message.chat.id, M.MAIN_MENU_TEXT, kb.main_menu())
+        return
+    if not message.text or message.text.startswith("/"):
+        _pending.pop(uid, None)
+        _send(bot, message.chat.id, M.CANCELLED, kb.package_admin_menu())
+        return
+    try:
+        p["pkg_price"] = int(message.text.strip().replace(",", ""))
+    except ValueError:
+        msg = bot.send_message(message.chat.id, M.INVALID_NUMBER, parse_mode="HTML")
+        bot.register_next_step_handler(msg, _step_pkg_price, bot)
+        return
+    msg = bot.send_message(message.chat.id, M.ASK_PKG_DURATION, parse_mode="HTML")
+    bot.register_next_step_handler(msg, _step_pkg_duration, bot)
+
+
+def _step_pkg_duration(message: telebot.types.Message, bot: telebot.TeleBot):
+    uid = message.from_user.id
+    if not _is_admin(uid):
+        return
+    p = _pending.get(uid)
+    if not p or p.get("flow") != "pkg_create":
+        _send(bot, message.chat.id, M.MAIN_MENU_TEXT, kb.main_menu())
+        return
+    if not message.text or message.text.startswith("/"):
+        _pending.pop(uid, None)
+        _send(bot, message.chat.id, M.CANCELLED, kb.package_admin_menu())
+        return
+    try:
+        p["pkg_days"] = int(message.text.strip())
+    except ValueError:
+        msg = bot.send_message(message.chat.id, M.INVALID_NUMBER, parse_mode="HTML")
+        bot.register_next_step_handler(msg, _step_pkg_duration, bot)
+        return
+    msg = bot.send_message(message.chat.id, M.ASK_PKG_DATA_LIMIT, parse_mode="HTML")
+    bot.register_next_step_handler(msg, _step_pkg_data_limit, bot)
+
+
+def _step_pkg_data_limit(message: telebot.types.Message, bot: telebot.TeleBot):
+    uid = message.from_user.id
+    if not _is_admin(uid):
+        return
+    p = _pending.pop(uid, None)
+    if not p or p.get("flow") != "pkg_create":
+        _send(bot, message.chat.id, M.MAIN_MENU_TEXT, kb.main_menu())
+        return
+    if not message.text or message.text.startswith("/"):
+        _send(bot, message.chat.id, M.CANCELLED, kb.package_admin_menu())
+        return
+    data_limit_gb = None
+    if message.text.strip() != "-":
+        try:
+            data_limit_gb = float(message.text.strip().replace(",", "."))
+        except ValueError:
+            msg = bot.send_message(message.chat.id, M.INVALID_NUMBER, parse_mode="HTML")
+            p["flow"] = "pkg_create"
+            _pending[uid] = p
+            bot.register_next_step_handler(msg, _step_pkg_data_limit, bot)
+            return
+    db.create_package(
+        name=p["pkg_name"],
+        duration_days=p["pkg_days"],
+        price=p["pkg_price"],
+        server_id=p["server_id"],
+        data_limit_gb=data_limit_gb,
+    )
+    _send(
+        bot, message.chat.id,
+        M.PACKAGE_CREATED.format(
+            name=html.escape(p["pkg_name"]),
+            price=f"{p['pkg_price']:,}",
+            days=p["pkg_days"],
+            limit=_fmt_limit(data_limit_gb),
+        ),
+        kb.package_admin_menu(),
+    )
 
 
 # ══════════════════════════════════════════════════════════════════════════

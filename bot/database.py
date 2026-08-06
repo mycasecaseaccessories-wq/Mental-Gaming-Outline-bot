@@ -96,6 +96,19 @@ def init_db():
             username    TEXT,
             joined_at   TEXT DEFAULT (datetime('now'))
         );
+
+        CREATE TABLE IF NOT EXISTS packages (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            name          TEXT    NOT NULL,
+            duration_days INTEGER NOT NULL DEFAULT 30,
+            data_limit_gb REAL,
+            price         INTEGER NOT NULL DEFAULT 0,
+            currency      TEXT    DEFAULT 'MMK',
+            server_id     INTEGER,
+            active        INTEGER DEFAULT 1,
+            created_at    TEXT    DEFAULT (datetime('now')),
+            FOREIGN KEY (server_id) REFERENCES servers(id) ON DELETE SET NULL
+        );
         """)
     _migrate()
 
@@ -139,6 +152,23 @@ def _migrate():
                     pass
 
         _encrypt_existing_servers(conn)
+
+        # packages table migration (new table — safe to run on existing DBs)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS packages (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                name          TEXT    NOT NULL,
+                duration_days INTEGER NOT NULL DEFAULT 30,
+                data_limit_gb REAL,
+                price         INTEGER NOT NULL DEFAULT 0,
+                currency      TEXT    DEFAULT 'MMK',
+                server_id     INTEGER,
+                active        INTEGER DEFAULT 1,
+                created_at    TEXT    DEFAULT (datetime('now')),
+                FOREIGN KEY (server_id) REFERENCES servers(id) ON DELETE SET NULL
+            )
+        """)
+        conn.commit()
     finally:
         conn.close()
 
@@ -434,6 +464,64 @@ def get_payment_total_by_key_id(key_db_id: int) -> float:
             (key_db_id,),
         ).fetchone()
         return float(row[0] or 0)
+
+
+# ── Packages ───────────────────────────────────────────────────────────────
+
+def create_package(
+    name: str,
+    duration_days: int,
+    price: int,
+    server_id: int,
+    data_limit_gb=None,
+    currency: str = "MMK",
+) -> int:
+    with get_conn() as conn:
+        cur = conn.execute(
+            """INSERT INTO packages (name, duration_days, data_limit_gb, price, currency, server_id)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (name, duration_days, data_limit_gb, price, currency, server_id),
+        )
+        return cur.lastrowid
+
+
+def get_packages(active_only: bool = False):
+    with get_conn() as conn:
+        if active_only:
+            return conn.execute(
+                "SELECT * FROM packages WHERE active=1 ORDER BY price ASC"
+            ).fetchall()
+        return conn.execute(
+            "SELECT * FROM packages ORDER BY id DESC"
+        ).fetchall()
+
+
+def get_package(package_id: int):
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT * FROM packages WHERE id=?", (package_id,)
+        ).fetchone()
+
+
+def toggle_package(package_id: int, active: bool):
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE packages SET active=? WHERE id=?",
+            (1 if active else 0, package_id),
+        )
+
+
+def delete_package(package_id: int):
+    with get_conn() as conn:
+        conn.execute("DELETE FROM packages WHERE id=?", (package_id,))
+
+
+def set_key_customer(server_id: int, key_id: str, tg_user_id: int):
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE keys SET customer_tg_id=? WHERE server_id=? AND key_id=?",
+            (tg_user_id, server_id, key_id),
+        )
 
 
 # ── Customers ──────────────────────────────────────────────────────────────

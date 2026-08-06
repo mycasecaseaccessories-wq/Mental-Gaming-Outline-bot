@@ -8,6 +8,7 @@ def main_menu() -> types.InlineKeyboardMarkup:
     kb.add(
         types.InlineKeyboardButton(M.BTN_SERVER_MGMT,  callback_data="menu:servers"),
         types.InlineKeyboardButton(M.BTN_KEY_MGMT,     callback_data="menu:keys"),
+        types.InlineKeyboardButton(M.BTN_PACKAGES,     callback_data="menu:packages"),
         types.InlineKeyboardButton(M.BTN_ADMINS,       callback_data="menu:admins"),
         types.InlineKeyboardButton(M.BTN_CUSTOMERS,    callback_data="menu:customers"),
         types.InlineKeyboardButton(M.BTN_BROADCAST,    callback_data="menu:broadcast"),
@@ -270,5 +271,57 @@ def broadcast_confirm() -> types.InlineKeyboardMarkup:
 
 def customer_self_menu() -> types.InlineKeyboardMarkup:
     kb = types.InlineKeyboardMarkup(row_width=1)
-    kb.add(types.InlineKeyboardButton(M.BTN_REFRESH, callback_data="cust:my_key"))
+    kb.add(
+        types.InlineKeyboardButton(M.BTN_CUSTOMER_PACKAGES, callback_data="cust:packages"),
+        types.InlineKeyboardButton(M.BTN_REFRESH,           callback_data="cust:my_key"),
+    )
+    return kb
+
+
+# ── Package Management ──────────────────────────────────────────────────────
+
+def package_admin_menu() -> types.InlineKeyboardMarkup:
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    kb.add(
+        types.InlineKeyboardButton(M.BTN_CREATE_PACKAGE, callback_data="pkg:create"),
+        types.InlineKeyboardButton(M.BTN_LIST_PACKAGES,  callback_data="pkg:list"),
+        types.InlineKeyboardButton(M.BACK,               callback_data="menu:main"),
+    )
+    return kb
+
+
+def package_list_keyboard(packages) -> types.InlineKeyboardMarkup:
+    """Admin view: one row per package with toggle + delete buttons."""
+    kb = types.InlineKeyboardMarkup(row_width=2)
+    for p in packages:
+        toggle_label = M.BTN_PKG_OFF if p["active"] else M.BTN_PKG_ON
+        toggle_cb    = f"pkg:toggle:{p['id']}:{'0' if p['active'] else '1'}"
+        kb.add(
+            types.InlineKeyboardButton(toggle_label,  callback_data=toggle_cb),
+            types.InlineKeyboardButton(
+                f"🗑️ {p['name'][:20]}", callback_data=f"pkg:delete:{p['id']}"
+            ),
+        )
+    kb.add(types.InlineKeyboardButton(M.BACK, callback_data="menu:packages"))
+    return kb
+
+
+def customer_packages_keyboard(packages) -> types.InlineKeyboardMarkup:
+    """Customer view: one button per active package."""
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    for p in packages:
+        label = f"📦 {p['name']} — {p['price']:,} MMK / {p['duration_days']} ရက်"
+        kb.add(types.InlineKeyboardButton(label, callback_data=f"cust:buy:{p['id']}"))
+    kb.add(types.InlineKeyboardButton(M.BACK, callback_data="cust:my_key"))
+    return kb
+
+
+def server_select_for_pkg(servers) -> types.InlineKeyboardMarkup:
+    """Admin: select server when creating a package."""
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    for s in servers:
+        kb.add(types.InlineKeyboardButton(
+            f"🖥️ {s['name']}", callback_data=f"pkg:server:{s['id']}"
+        ))
+    kb.add(types.InlineKeyboardButton(M.BACK, callback_data="menu:packages"))
     return kb

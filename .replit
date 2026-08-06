@@ -1,44 +1,45 @@
 modules = ["nodejs-20", "python-3.11", "web"]
 
-[deployment]
-router = "application"
-deploymentTarget = "autoscale"
+    [deployment]
+    router = "application"
+    deploymentTarget = "autoscale"
 
-[deployment.postBuild]
-args = ["pnpm", "store", "prune"]
-env = { "CI" = "true" }
+    [deployment.postBuild]
+    args = ["pnpm", "store", "prune"]
+    env = { "CI" = "true" }
 
-[workflows]
-runButton = "Project"
+    [workflows]
+    runButton = "Project"
 
-[[workflows.workflow]]
-name = "Project"
-mode = "parallel"
-author = "agent"
+    [[workflows.workflow]]
+    name = "Project"
+    mode = "parallel"
+    author = "agent"
 
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "Telegram Bot"
+    [[workflows.workflow.tasks]]
+    task = "workflow.run"
+    args = "Telegram Bot"
 
-[[workflows.workflow]]
-name = "Telegram Bot"
-author = "agent"
+    [[workflows.workflow]]
+    name = "Telegram Bot"
+    author = "agent"
 
-[workflows.workflow.metadata]
-outputType = "console"
+    [workflows.workflow.metadata]
+    outputType = "console"
 
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "cd bot && python3 main.py"
+    [[workflows.workflow.tasks]]
+    task = "shell.exec"
+    args = "bash bot/start.sh"
 
-[agent]
-stack = "PNPM_WORKSPACE"
-expertMode = true
+    [agent]
+    stack = "PNPM_WORKSPACE"
+    expertMode = true
 
-[postMerge]
-path = "scripts/post-merge.sh"
-timeoutMs = 20000
+    [postMerge]
+    path = "scripts/post-merge.sh"
+    timeoutMs = 20000
 
-[nix]
-channel = "stable-25_05"
-packages = ["cargo", "libiconv", "libxcrypt", "openssl", "pkg-config", "rustc"]
+    [nix]
+    channel = "stable-25_05"
+    packages = ["cargo", "libiconv", "libxcrypt", "openssl", "pkg-config", "rustc"]
+    

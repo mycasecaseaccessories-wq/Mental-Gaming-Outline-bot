@@ -367,7 +367,7 @@ MY: dict[str, str] = {
     "PAYMENT_ADDED":      "✅ ငွေပေးချေမှု မှတ်တမ်း ထည့်ပြီးပြီ — {amount} MMK\n💰 <b>{name}</b> စုစုပေါင်း: <b>{total} MMK</b>",
     "PAYMENT_LIST_HEADER": "💰 <b>ငွေပေးချေမှု မှတ်တမ်း</b> — {name}:\n\n",
     "PAYMENT_ITEM": "💵 <b>{amount} {currency}</b> — {date}\n   📝 {note}\n\n",
-    "PAYMENT_TOTAL":      "💰 <b>စုစုပေါင်း:</b> {total} MMK",
+    "PAYMENT_TOTAL":      "💰 <b>စုစုပေါင်း:</b> {totals}",
     "NO_PAYMENTS":        "📭 ငွေပေးချေမှု မှတ်တမ်း မရှိသေးပါ။",
     "ALL_PAYMENTS_HEADER": "💰 <b>ငွေပေးချေမှု အားလုံး</b>\n\n",
     "ALL_PAYMENTS_KEY_ROW": "🔑 <b>{name}</b> — {total} MMK ({count} ကြိမ်)\n",

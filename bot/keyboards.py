@@ -344,3 +344,13 @@ def payment_review_keyboard(order_id: int) -> types.InlineKeyboardMarkup:
         types.InlineKeyboardButton("❌ Reject", callback_data=f"payorder:reject:{order_id}"),
     )
     return kb
+
+
+def payment_currency_choice() -> types.InlineKeyboardMarkup:
+    kb = types.InlineKeyboardMarkup(row_width=2)
+    kb.add(
+        types.InlineKeyboardButton("🇲🇲 MMK", callback_data="pay:currency:MMK"),
+        types.InlineKeyboardButton("🇹🇭 THB", callback_data="pay:currency:THB"),
+    )
+    kb.add(types.InlineKeyboardButton(M.CANCEL, callback_data="menu:main"))
+    return kb

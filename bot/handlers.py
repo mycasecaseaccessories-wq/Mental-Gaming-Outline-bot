@@ -2074,11 +2074,11 @@ def handle_payment_receipt(bot: telebot.TeleBot, message: telebot.types.Message)
         return
     db.upsert_customer(uid, message.from_user.full_name, message.from_user.username)
     caption = (
-        f"🧾 <b>Payment Review — Order #{order['id']}</b>\\n"
+        f"🧾 <b>Payment Review — Order #{order['id']}</b>\n"
         f"👤 Customer: {html.escape(message.from_user.full_name or str(uid))} "
-        f"(@{html.escape(message.from_user.username or '—')})\\n"
-        f"📦 Package: <b>{html.escape(order['package_name'])}</b>\\n"
-        f"💰 Amount: <b>{int(order['amount']):,} {order['currency']}</b>\\n"
+        f"(@{html.escape(message.from_user.username or '—')})\n"
+        f"📦 Package: <b>{html.escape(order['package_name'])}</b>\n"
+        f"💰 Amount: <b>{int(order['amount']):,} {order['currency']}</b>\n"
         f"🆔 Telegram ID: <code>{uid}</code>"
     )
     admin_ids = {ADMIN_USER_ID}

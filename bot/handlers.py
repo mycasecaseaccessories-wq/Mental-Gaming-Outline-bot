@@ -291,7 +291,18 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
                 note=f"Manual payment approved — Order #{order_id}",
             )
             db.finish_purchase_order(order_id, key_db_id)
-            access_url = oc.apply_brand(vpn_key.access_url or "", ss.get_brand())
+        except Exception:
+            if vpn_key is not None and server:
+                oc.delete_key(server["api_url"], server["cert_sha256"], str(vpn_key.key_id))
+            if key_db_id is not None and server and vpn_key is not None:
+                db.delete_key_record_by_vpn_id(server["id"], str(vpn_key.key_id))
+            db.reset_purchase_order(order_id)
+            logger.exception("Payment approval failed for order %s", order_id)
+            _edit_or_send(bot, call, f"❌ Order #{order_id} ကို အတည်ပြုမအောင်မြင်ပါ။ Order ကို ပြန်စစ်ဆေးရန် Pending အဖြစ်ထားခဲ့သည်။", kb.main_menu())
+            return
+
+        access_url = oc.apply_brand(vpn_key.access_url or "", ss.get_brand())
+        try:
             bot.send_message(
                 int(order["customer_tg_id"]),
                 M.PAYMENT_KEY_READY.format(
@@ -303,15 +314,9 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
                 parse_mode="HTML",
                 reply_markup=kb.customer_self_menu(),
             )
-            _edit_or_send(bot, call, f"✅ Order #{order_id} အတည်ပြုပြီး VPN Key ထုတ်ပေးပြီးပါပြီ။", kb.main_menu())
-        except Exception as e:
-            if vpn_key is not None and server:
-                oc.delete_key(server["api_url"], server["cert_sha256"], str(vpn_key.key_id))
-            if key_db_id is not None and server:
-                db.delete_key_record_by_vpn_id(server["id"], str(vpn_key.key_id))
-            db.reset_purchase_order(order_id)
-            logger.exception("Payment approval failed for order %s", order_id)
-            _edit_or_send(bot, call, f"❌ Order #{order_id} ကို အတည်ပြုမအောင်မြင်ပါ။ Order ကို ပြန်စစ်ဆေးရန် Pending အဖြစ်ထားခဲ့သည်။", kb.main_menu())
+        except Exception:
+            logger.exception("Payment approved but customer notification failed for order %s", order_id)
+        _edit_or_send(bot, call, f"✅ Order #{order_id} အတည်ပြုပြီး VPN Key ထုတ်ပေးပြီးပါပြီ။", kb.main_menu())
         return
 
     elif data.startswith("payorder:reject:"):
@@ -1592,6 +1597,7 @@ def _step_pkg_data_limit(message: telebot.types.Message, bot: telebot.TeleBot):
         M.PACKAGE_CREATED.format(
             name=html.escape(p["pkg_name"]),
             price=f"{p['pkg_price']:,}",
+            currency=p.get("pkg_currency", "MMK"),
             days=p["pkg_days"],
             limit=_fmt_limit(data_limit_gb),
         ),

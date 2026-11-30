@@ -948,6 +948,15 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
             "key_db_id": key_rec["id"] if key_rec else None,
             "key_name": key_rec["name"] if key_rec else key_id,
         }
+        _send(bot, call.message.chat.id, "💱 Payment Currency ရွေးချယ်ပါ:", kb.payment_currency_choice())
+
+    elif data.startswith("pay:currency:"):
+        currency = data.split(":")[2].upper()
+        p = _pending.get(uid)
+        if currency not in ("MMK", "THB") or not p or p.get("flow") != "payment_add":
+            _edit_or_send(bot, call, M.CANCELLED, kb.main_menu())
+            return
+        p["currency"] = currency
         msg = bot.send_message(call.message.chat.id, M.ASK_PAYMENT_AMOUNT, parse_mode="HTML")
         bot.register_next_step_handler(msg, _step_payment_amount, bot)
 
@@ -1657,6 +1666,7 @@ def _step_payment_note(message: telebot.types.Message, bot: telebot.TeleBot):
         key_db_id=p.get("key_db_id"),
         key_name=p.get("key_name", ""),
         amount=p.get("amount", 0),
+        currency=p.get("currency", "MMK"),
         note=note,
     )
     key_db_id = p.get("key_db_id")
@@ -1668,6 +1678,7 @@ def _step_payment_note(message: telebot.types.Message, bot: telebot.TeleBot):
         bot, message.chat.id,
         M.PAYMENT_ADDED.format(
             amount=int(p.get("amount", 0)),
+            currency=p.get("currency", "MMK"),
             name=p.get("key_name", key_id),
             total=totals_text,
         ),

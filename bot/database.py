@@ -495,6 +495,16 @@ def get_payment_summary_by_key():
         ).fetchall()
 
 
+def get_payment_totals_by_key_id(key_db_id: int) -> dict:
+    """Return payment totals grouped by currency for a single key."""
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT currency, SUM(amount) AS total FROM payments WHERE key_db_id=? GROUP BY currency",
+            (key_db_id,),
+        ).fetchall()
+        return {str(row["currency"]): float(row["total"] or 0) for row in rows}
+
+
 def get_payment_total_by_key_id(key_db_id: int, currency: str = "MMK") -> float:
     """Return cumulative total for a key in one currency."""
     with get_conn() as conn:

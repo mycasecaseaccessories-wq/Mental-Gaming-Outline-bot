@@ -1,5 +1,6 @@
 #!/bin/bash
-# Auto-install Python dependencies, then launch the bot.
+# Fail fast: dependency installation errors must stop startup.
+set -euo pipefail
 cd "$(dirname "$0")"
-pip install -q -r requirements.txt 2>/dev/null || true
+python3 -m pip install -r requirements.txt
 exec python3 main.py

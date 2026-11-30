@@ -364,14 +364,14 @@ MY: dict[str, str] = {
     "BTN_VIEW_PAYMENTS": "📋 မှတ်တမ်း ကြည့်ရန်",
     "ASK_PAYMENT_AMOUNT": "💰 ငွေပမာဏ ထည့်ပါ (MMK):\n\n(ဥပမာ: 5000 / 10000)",
     "ASK_PAYMENT_NOTE":   "📝 မှတ်ချက် ထည့်ပါ (မထည့်ချင်ရင် <code>-</code> ပို့ပါ):",
-    "PAYMENT_ADDED":      "✅ ငွေပေးချေမှု မှတ်တမ်း ထည့်ပြီးပြီ — {amount} MMK\n💰 <b>{name}</b> စုစုပေါင်း: <b>{total} MMK</b>",
+    "PAYMENT_ADDED":      "✅ ငွေပေးချေမှု မှတ်တမ်း ထည့်ပြီးပြီ — {amount} MMK\\n💰 <b>{name}</b> စုစုပေါင်း: <b>{total}</b>",
     "PAYMENT_LIST_HEADER": "💰 <b>ငွေပေးချေမှု မှတ်တမ်း</b> — {name}:\n\n",
     "PAYMENT_ITEM": "💵 <b>{amount} {currency}</b> — {date}\n   📝 {note}\n\n",
     "PAYMENT_TOTAL":      "💰 <b>စုစုပေါင်း:</b> {totals}",
     "NO_PAYMENTS":        "📭 ငွေပေးချေမှု မှတ်တမ်း မရှိသေးပါ။",
     "ALL_PAYMENTS_HEADER": "💰 <b>ငွေပေးချေမှု အားလုံး</b>\n\n",
-    "ALL_PAYMENTS_KEY_ROW": "🔑 <b>{name}</b> — {total} MMK ({count} ကြိမ်)\n",
-    "ALL_PAYMENTS_GRAND":   "\n━━━━━━━━━━━━━━━\n💎 <b>Grand Total: {grand} MMK</b>",
+    "ALL_PAYMENTS_KEY_ROW": "🔑 <b>{name}</b> — {total} {currency} ({count} ကြိမ်)\\n",
+    "ALL_PAYMENTS_GRAND":   "\\n━━━━━━━━━━━━━━━\\n💎 <b>Currency Totals: {totals}</b>",
     "NO_ALL_PAYMENTS":     "📭 ငွေပေးချေမှု မှတ်တမ်း တစ်ခုမျှ မရှိသေးပါ။",
     # Admin management
     "ADMIN_MENU_TEXT": (
@@ -812,11 +812,11 @@ EN: dict[str, str] = {
     "PAYMENT_ADDED":      "✅ Payment recorded — {amount} MMK\n💰 <b>{name}</b> total: <b>{total} MMK</b>",
     "PAYMENT_LIST_HEADER": "💰 <b>Payment Records</b> — {name}:\n\n",
     "PAYMENT_ITEM":        "💵 <b>{amount} {currency}</b> — {date}\n   📝 {note}\n\n",
-    "PAYMENT_TOTAL":       "💰 <b>Total:</b> {total} MMK",
+    "PAYMENT_TOTAL":      "💰 <b>Totals:</b> {totals}",
     "NO_PAYMENTS":         "📭 No payment records yet.",
     "ALL_PAYMENTS_HEADER": "💰 <b>All Payment Records</b>\n\n",
-    "ALL_PAYMENTS_KEY_ROW": "🔑 <b>{name}</b> — {total} MMK ({count} record(s))\n",
-    "ALL_PAYMENTS_GRAND":   "\n━━━━━━━━━━━━━━━\n💎 <b>Grand Total: {grand} MMK</b>",
+    "ALL_PAYMENTS_KEY_ROW": "🔑 <b>{name}</b> — {total} {currency} ({count} times)\\n",
+    "ALL_PAYMENTS_GRAND":   "\\n━━━━━━━━━━━━━━━\\n💎 <b>Currency Totals: {totals}</b>",
     "NO_ALL_PAYMENTS":     "📭 No payment records found.",
     # Admin management
     "ADMIN_MENU_TEXT": (

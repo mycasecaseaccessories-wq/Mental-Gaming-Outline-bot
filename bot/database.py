@@ -125,7 +125,6 @@ def init_db():
             reviewed_by     INTEGER,
             reviewed_at     TEXT,
             created_at      TEXT DEFAULT (datetime('now')),
-            FOREIGN KEY (package_id) REFERENCES packages(id) ON DELETE RESTRICT
         );
         """)
     _migrate()
@@ -188,8 +187,12 @@ def _migrate():
                 reviewed_by     INTEGER,
                 reviewed_at     TEXT,
                 created_at      TEXT DEFAULT (datetime('now')),
-                FOREIGN KEY (package_id) REFERENCES packages(id) ON DELETE RESTRICT
-            )
+                )
+        """)
+        conn.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_purchase_orders_open
+            ON purchase_orders(customer_tg_id, package_id)
+            WHERE status IN ('awaiting_receipt','under_review','processing')
         """)
         # packages table migration (new table — safe to run on existing DBs)
         conn.execute("""
@@ -480,26 +483,24 @@ def get_all_payments():
 
 
 def get_payment_summary_by_key():
-    """Return per-key totals: [{key_name, total, count}] sorted by total desc."""
+    """Return totals separated by currency; never add MMK and THB together."""
     with get_conn() as conn:
         return conn.execute(
             """
-            SELECT key_name,
-                   SUM(CASE WHEN currency='MMK' THEN amount ELSE 0 END) AS total,
-                   COUNT(*) AS count
+            SELECT key_name, currency, SUM(amount) AS total, COUNT(*) AS count
             FROM payments
-            GROUP BY key_name
-            ORDER BY total DESC
+            GROUP BY key_name, currency
+            ORDER BY currency, total DESC
             """
         ).fetchall()
 
 
-def get_payment_total_by_key_id(key_db_id: int) -> float:
-    """Return cumulative MMK total for a single key."""
+def get_payment_total_by_key_id(key_db_id: int, currency: str = "MMK") -> float:
+    """Return cumulative total for a key in one currency."""
     with get_conn() as conn:
         row = conn.execute(
-            "SELECT SUM(amount) FROM payments WHERE key_db_id=? AND currency='MMK'",
-            (key_db_id,),
+            "SELECT SUM(amount) FROM payments WHERE key_db_id=? AND currency=?",
+            (key_db_id, currency.upper()),
         ).fetchone()
         return float(row[0] or 0)
 

@@ -186,12 +186,12 @@ def _migrate():
                 key_db_id       INTEGER,
                 reviewed_by     INTEGER,
                 reviewed_at     TEXT,
-                created_at      TEXT DEFAULT (datetime('now')),
-                )
+                created_at      TEXT DEFAULT (datetime('now'))
+            )
         """)
         conn.execute("""
-            CREATE UNIQUE INDEX IF NOT EXISTS idx_purchase_orders_open
-            ON purchase_orders(customer_tg_id, package_id)
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_purchase_orders_one_open_customer
+            ON purchase_orders(customer_tg_id)
             WHERE status IN ('awaiting_receipt','under_review','processing')
         """)
         # packages table migration (new table — safe to run on existing DBs)
@@ -510,10 +510,10 @@ def create_purchase_order(customer_tg_id: int, customer_name: str, package) -> i
     with get_conn() as conn:
         row = conn.execute(
             """SELECT id FROM purchase_orders
-               WHERE customer_tg_id=? AND package_id=?
+               WHERE customer_tg_id=?
                AND status IN ('awaiting_receipt','under_review','processing')
                ORDER BY id DESC LIMIT 1""",
-            (customer_tg_id, package["id"]),
+            (customer_tg_id,),
         ).fetchone()
         if row:
             return int(row["id"])
@@ -529,10 +529,10 @@ def create_purchase_order(customer_tg_id: int, customer_name: str, package) -> i
         except sqlite3.IntegrityError:
             row = conn.execute(
                 """SELECT id FROM purchase_orders
-                   WHERE customer_tg_id=? AND package_id=?
+                   WHERE customer_tg_id=?
                    AND status IN ('awaiting_receipt','under_review','processing')
                    ORDER BY id DESC LIMIT 1""",
-                (customer_tg_id, package["id"]),
+                (customer_tg_id,),
             ).fetchone()
             if row:
                 return int(row["id"])

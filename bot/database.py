@@ -624,7 +624,7 @@ def get_packages(active_only: bool = False):
     with get_conn() as conn:
         if active_only:
             return conn.execute(
-                "SELECT * FROM packages WHERE active=1 ORDER BY price ASC"
+                "SELECT * FROM packages WHERE active=1 ORDER BY currency, price ASC"
             ).fetchall()
         return conn.execute(
             "SELECT * FROM packages ORDER BY id DESC"

@@ -240,6 +240,9 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
         db.upsert_customer(uid, call.from_user.full_name, call.from_user.username)
         order_id = db.create_purchase_order(uid, call.from_user.full_name or str(uid), pkg)
         order = db.get_purchase_order(order_id)
+        if int(order["package_id"]) != pkg_id:
+            _edit_or_send(bot, call, f"🧾 Order #{order_id} တစ်ခု ရှိနေပြီးဖြစ်သည်။ အဲဒီ Order ကို အရင်ပြီးစီးအောင်လုပ်ပါ။", kb.customer_self_menu())
+            return
         if order["status"] in ("under_review", "processing", "approved"):
             _edit_or_send(bot, call, f"🧾 Order #{order_id} ကို လက်ခံထားပြီးဖြစ်သည်။ Payment အတည်ပြုချက်ကို စောင့်ပေးပါ။", kb.customer_self_menu())
             return

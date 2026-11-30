@@ -80,7 +80,7 @@ MY: dict[str, str] = {
     "BTN_PKG_DEL":          "🗑️ ဖျက်",
     # Packages (customer)
     "BTN_CUSTOMER_PACKAGES": "📦 VPN Package ရွေးရန်",
-    "CUSTOMER_PKG_HEADER":  "📦 <b>VPN Packages</b>\\n\\nPackage ရွေးပြီး ငွေပေးချေမှုအထောက်အထား တင်ပေးပါ။ Admin အတည်ပြုပြီးမှ Key ရရှိပါမည်။\\n\\n",
+    "CUSTOMER_PKG_HEADER":  "📦 <b>VPN Packages</b>\n\nPackage ရွေးပြီး ငွေပေးချေမှုအထောက်အထား တင်ပေးပါ။ Admin အတည်ပြုပြီးမှ Key ရရှိပါမည်။\n\n",
     "CUSTOMER_PKG_ITEM":    "📦 <b>{name}</b>\n   💰 {price} {currency} | 📅 {days} ရက် | 💾 {limit}\n\n",
     "CUSTOMER_PKG_NONE":    "📭 လက်ရှိ ရရှိနိုင်သော Package မရှိသေးပါ။ Admin ကို ဆက်သွယ်ပါ။",
     "PAYMENT_ORDER_CREATED": "🧾 <b>Order #{order_id} ဖန်တီးပြီးပါပြီ</b>\nPackage: <b>{package_name}</b>\nပေးချေရန်: <b>{amount} {currency}</b>\n\n{instructions}\n\nငွေလွှဲပြီးပါက ငွေလွှဲအထောက်အထား Screenshot ကို ဒီ Chat ထဲ Photo အဖြစ် ပို့ပေးပါ။ Admin အတည်ပြုပြီးမှ VPN Key ထုတ်ပေးပါမည်။",

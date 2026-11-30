@@ -124,7 +124,7 @@ def init_db():
             key_db_id       INTEGER,
             reviewed_by     INTEGER,
             reviewed_at     TEXT,
-            created_at      TEXT DEFAULT (datetime('now')),
+            created_at      TEXT DEFAULT (datetime('now'))
         );
         """)
     _migrate()
@@ -517,14 +517,26 @@ def create_purchase_order(customer_tg_id: int, customer_name: str, package) -> i
         ).fetchone()
         if row:
             return int(row["id"])
-        cur = conn.execute(
-            """INSERT INTO purchase_orders
-               (customer_tg_id, customer_name, package_id, package_name, amount, currency, status)
-               VALUES (?, ?, ?, ?, ?, ?, 'awaiting_receipt')""",
-            (customer_tg_id, customer_name, package["id"], package["name"],
-             int(package["price"]), str(package["currency"] or "MMK").upper()),
-        )
-        return int(cur.lastrowid)
+        try:
+            cur = conn.execute(
+                """INSERT INTO purchase_orders
+                   (customer_tg_id, customer_name, package_id, package_name, amount, currency, status)
+                   VALUES (?, ?, ?, ?, ?, ?, 'awaiting_receipt')""",
+                (customer_tg_id, customer_name, package["id"], package["name"],
+                 int(package["price"]), str(package["currency"] or "MMK").upper()),
+            )
+            return int(cur.lastrowid)
+        except sqlite3.IntegrityError:
+            row = conn.execute(
+                """SELECT id FROM purchase_orders
+                   WHERE customer_tg_id=? AND package_id=?
+                   AND status IN ('awaiting_receipt','under_review','processing')
+                   ORDER BY id DESC LIMIT 1""",
+                (customer_tg_id, package["id"]),
+            ).fetchone()
+            if row:
+                return int(row["id"])
+            raise
 
 
 def get_open_purchase_order(customer_tg_id: int):

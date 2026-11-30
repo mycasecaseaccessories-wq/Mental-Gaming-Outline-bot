@@ -83,10 +83,10 @@ MY: dict[str, str] = {
     "CUSTOMER_PKG_HEADER":  "📦 <b>VPN Packages</b>\n\nPackage တစ်ခု ရွေးပြီး key ငွေပေးချေမှုအထောက်အထား တင်ပြီး Admin အတည်ပြုပြီးမှ Key ရရှိပါမည်:\n\n",
     "CUSTOMER_PKG_ITEM":    "📦 <b>{name}</b>\n   💰 {price} {currency} | 📅 {days} ရက် | 💾 {limit}\n\n",
     "CUSTOMER_PKG_NONE":    "📭 လက်ရှိ ရရှိနိုင်သော Package မရှိသေးပါ။ Admin ကို ဆက်သွယ်ပါ။",
-    "PAYMENT_ORDER_CREATED": "🧾 <b>Order #{order_id} ဖန်တီးပြီးပါပြီ</b>\\nPackage: <b>{package_name}</b>\\nပေးချေရန်: <b>{amount} {currency}</b>\\n\\n{instructions}\\n\\nငွေလွှဲပြီးပါက ငွေလွှဲအထောက်အထား Screenshot ကို ဒီ Chat ထဲ Photo အဖြစ် ပို့ပေးပါ။ Admin အတည်ပြုပြီးမှ VPN Key ထုတ်ပေးပါမည်။",
+    "PAYMENT_ORDER_CREATED": "🧾 <b>Order #{order_id} ဖန်တီးပြီးပါပြီ</b>\nPackage: <b>{package_name}</b>\nပေးချေရန်: <b>{amount} {currency}</b>\n\n{instructions}\n\nငွေလွှဲပြီးပါက ငွေလွှဲအထောက်အထား Screenshot ကို ဒီ Chat ထဲ Photo အဖြစ် ပို့ပေးပါ။ Admin အတည်ပြုပြီးမှ VPN Key ထုတ်ပေးပါမည်။",
     "PAYMENT_RECEIPT_SENT": "✅ ငွေပေးချေမှုအထောက်အထား လက်ခံရရှိပါပြီ။ Admin စစ်ဆေးနေပါသည်။ အတည်ပြုချက်မရမချင်း Key မထုတ်ပေးသေးပါ။",
     "PAYMENT_ORDER_REJECTED": "❌ Order #{order_id} ၏ Payment ကို Admin က ပယ်ချထားပါသည်။ အသေးစိတ်အတွက် Support ကို ဆက်သွယ်ပါ။",
-    "PAYMENT_KEY_READY": "✅ <b>Payment အတည်ပြုပြီးပါပြီ — VPN Key ရပါပြီ!</b>\\nPackage: <b>{package_name}</b>\\nသက်တမ်းကုန်ရက်: <b>{expiry}</b>\\nData Limit: <b>{limit}</b>\\n\\n🔗 <code>{access_url}</code>",
+    "PAYMENT_KEY_READY": "✅ <b>Payment အတည်ပြုပြီးပါပြီ — VPN Key ရပါပြီ!</b>\nPackage: <b>{package_name}</b>\nသက်တမ်းကုန်ရက်: <b>{expiry}</b>\nData Limit: <b>{limit}</b>\n\n🔗 <code>{access_url}</code>",
     "CUSTOMER_PKG_NO_SERVER": "❌ Package ၏ Server မတွေ့ပါ။ Admin ကို ဆက်သွယ်ပါ။",
     "CUSTOMER_KEY_FROM_PKG": (
         "✅ <b>VPN Key ရပြီ!</b>\n\n"
@@ -563,10 +563,10 @@ EN: dict[str, str] = {
     "CUSTOMER_PKG_HEADER":  "📦 <b>VPN Packages</b>\n\nSelect a package to receive your key after payment review:\n\n",
     "CUSTOMER_PKG_ITEM":    "📦 <b>{name}</b>\n   💰 {price} {currency} | 📅 {days} days | 💾 {limit}\n\n",
     "CUSTOMER_PKG_NONE":    "📭 No packages available yet. Please contact the admin.",
-    "PAYMENT_ORDER_CREATED": "🧾 <b>Order #{order_id} created</b>\\nPackage: <b>{package_name}</b>\\nAmount: <b>{amount} {currency}</b>\\n\\n{instructions}\\n\\nAfter payment, send a screenshot of the receipt as a photo in this chat. The VPN key is issued only after admin approval.",
+    "PAYMENT_ORDER_CREATED": "🧾 <b>Order #{order_id} created</b>\nPackage: <b>{package_name}</b>\nAmount: <b>{amount} {currency}</b>\n\n{instructions}\n\nAfter payment, send a screenshot of the receipt as a photo in this chat. The VPN key is issued only after admin approval.",
     "PAYMENT_RECEIPT_SENT": "✅ Payment proof received. An admin is reviewing it. Your key will be issued after approval.",
     "PAYMENT_ORDER_REJECTED": "❌ Payment for order #{order_id} was rejected. Please contact support.",
-    "PAYMENT_KEY_READY": "✅ <b>Payment approved — your VPN key is ready!</b>\\nPackage: <b>{package_name}</b>\\nExpiry: <b>{expiry}</b>\\nData limit: <b>{limit}</b>\\n\\n🔗 <code>{access_url}</code>",
+    "PAYMENT_KEY_READY": "✅ <b>Payment approved — your VPN key is ready!</b>\nPackage: <b>{package_name}</b>\nExpiry: <b>{expiry}</b>\nData limit: <b>{limit}</b>\n\n🔗 <code>{access_url}</code>",
     "CUSTOMER_PKG_NO_SERVER": "❌ Server not found for this package. Please contact the admin.",
     "CUSTOMER_KEY_FROM_PKG": (
         "✅ <b>VPN Key Ready!</b>\n\n"

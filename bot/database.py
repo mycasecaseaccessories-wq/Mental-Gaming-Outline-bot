@@ -109,6 +109,24 @@ def init_db():
             created_at    TEXT    DEFAULT (datetime('now')),
             FOREIGN KEY (server_id) REFERENCES servers(id) ON DELETE SET NULL
         );
+
+        CREATE TABLE IF NOT EXISTS purchase_orders (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_tg_id  INTEGER NOT NULL,
+            customer_name   TEXT,
+            package_id      INTEGER NOT NULL,
+            package_name    TEXT NOT NULL,
+            amount          INTEGER NOT NULL,
+            currency        TEXT NOT NULL,
+            status          TEXT NOT NULL DEFAULT 'awaiting_receipt',
+            receipt_file_id TEXT,
+            payment_method  TEXT,
+            key_db_id       INTEGER,
+            reviewed_by     INTEGER,
+            reviewed_at     TEXT,
+            created_at      TEXT DEFAULT (datetime('now')),
+            FOREIGN KEY (package_id) REFERENCES packages(id) ON DELETE RESTRICT
+        );
         """)
     _migrate()
 
@@ -153,6 +171,26 @@ def _migrate():
 
         _encrypt_existing_servers(conn)
 
+        # Purchase order table: safe additive migration for existing installations.
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS purchase_orders (
+                id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                customer_tg_id  INTEGER NOT NULL,
+                customer_name   TEXT,
+                package_id      INTEGER NOT NULL,
+                package_name    TEXT NOT NULL,
+                amount          INTEGER NOT NULL,
+                currency        TEXT NOT NULL,
+                status          TEXT NOT NULL DEFAULT 'awaiting_receipt',
+                receipt_file_id TEXT,
+                payment_method  TEXT,
+                key_db_id       INTEGER,
+                reviewed_by     INTEGER,
+                reviewed_at     TEXT,
+                created_at      TEXT DEFAULT (datetime('now')),
+                FOREIGN KEY (package_id) REFERENCES packages(id) ON DELETE RESTRICT
+            )
+        """)
         # packages table migration (new table — safe to run on existing DBs)
         conn.execute("""
             CREATE TABLE IF NOT EXISTS packages (
@@ -466,6 +504,90 @@ def get_payment_total_by_key_id(key_db_id: int) -> float:
         return float(row[0] or 0)
 
 
+def create_purchase_order(customer_tg_id: int, customer_name: str, package) -> int:
+    """Create one pending order; prevent multiple open orders for the same user/package."""
+    with get_conn() as conn:
+        row = conn.execute(
+            """SELECT id FROM purchase_orders
+               WHERE customer_tg_id=? AND package_id=?
+               AND status IN ('awaiting_receipt','under_review','processing')
+               ORDER BY id DESC LIMIT 1""",
+            (customer_tg_id, package["id"]),
+        ).fetchone()
+        if row:
+            return int(row["id"])
+        cur = conn.execute(
+            """INSERT INTO purchase_orders
+               (customer_tg_id, customer_name, package_id, package_name, amount, currency, status)
+               VALUES (?, ?, ?, ?, ?, ?, 'awaiting_receipt')""",
+            (customer_tg_id, customer_name, package["id"], package["name"],
+             int(package["price"]), str(package["currency"] or "MMK").upper()),
+        )
+        return int(cur.lastrowid)
+
+
+def get_open_purchase_order(customer_tg_id: int):
+    with get_conn() as conn:
+        return conn.execute(
+            """SELECT * FROM purchase_orders
+               WHERE customer_tg_id=? AND status IN ('awaiting_receipt','under_review')
+               ORDER BY id DESC LIMIT 1""",
+            (customer_tg_id,),
+        ).fetchone()
+
+
+def get_purchase_order(order_id: int):
+    with get_conn() as conn:
+        return conn.execute("SELECT * FROM purchase_orders WHERE id=?", (order_id,)).fetchone()
+
+
+def attach_purchase_receipt(order_id: int, customer_tg_id: int, file_id: str, payment_method: str = "manual"):
+    with get_conn() as conn:
+        cur = conn.execute(
+            """UPDATE purchase_orders SET receipt_file_id=?, payment_method=?, status='under_review'
+               WHERE id=? AND customer_tg_id=? AND status='awaiting_receipt'""",
+            (file_id, payment_method, order_id, customer_tg_id),
+        )
+        return cur.rowcount == 1
+
+
+def claim_purchase_order(order_id: int, admin_id: int):
+    """Atomic one-time claim; repeated approve taps cannot issue duplicate keys."""
+    with get_conn() as conn:
+        cur = conn.execute(
+            """UPDATE purchase_orders SET status='processing', reviewed_by=?, reviewed_at=datetime('now')
+               WHERE id=? AND status='under_review' AND receipt_file_id IS NOT NULL""",
+            (admin_id, order_id),
+        )
+        return cur.rowcount == 1
+
+
+def finish_purchase_order(order_id: int, key_db_id: int):
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE purchase_orders SET status='approved', key_db_id=? WHERE id=? AND status='processing'",
+            (key_db_id, order_id),
+        )
+
+
+def reset_purchase_order(order_id: int):
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE purchase_orders SET status='under_review', reviewed_by=NULL, reviewed_at=NULL WHERE id=? AND status='processing'",
+            (order_id,),
+        )
+
+
+def reject_purchase_order(order_id: int, admin_id: int):
+    with get_conn() as conn:
+        cur = conn.execute(
+            """UPDATE purchase_orders SET status='rejected', reviewed_by=?, reviewed_at=datetime('now')
+               WHERE id=? AND status='under_review'""",
+            (admin_id, order_id),
+        )
+        return cur.rowcount == 1
+
+
 # ── Packages ───────────────────────────────────────────────────────────────
 
 def create_package(
@@ -480,7 +602,7 @@ def create_package(
         cur = conn.execute(
             """INSERT INTO packages (name, duration_days, data_limit_gb, price, currency, server_id)
                VALUES (?, ?, ?, ?, ?, ?)""",
-            (name, duration_days, data_limit_gb, price, currency, server_id),
+            (name, duration_days, data_limit_gb, price, currency.upper(), server_id),
         )
         return cur.lastrowid
 

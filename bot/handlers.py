@@ -133,6 +133,9 @@ def handle_start(bot: telebot.TeleBot, message: telebot.types.Message):
         return
 
     key_rec = keys[0]
+    if key_rec["is_disabled"]:
+        _send(bot, message.chat.id, "🚫 သင့် VPN Key ကို ပိတ်ထားပါသည်။ Support ကို ဆက်သွယ်ပါ။", kb.customer_self_menu())
+        return
     server = db.get_server(key_rec["server_id"])
     access_url = ""
     if server:
@@ -175,6 +178,9 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
             _edit_or_send(bot, call, M.CUSTOMER_NO_KEY, kb.customer_self_menu())
             return
         key_rec = keys[0]
+        if key_rec["is_disabled"]:
+            _edit_or_send(bot, call, "🚫 သင့် VPN Key ကို ပိတ်ထားပါသည်။ Support ကို ဆက်သွယ်ပါ။", kb.customer_self_menu())
+            return
         server = db.get_server(key_rec["server_id"])
         access_url = ""
         if server:
@@ -486,57 +492,13 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
         _edit_or_send(bot, call, text, kb.customer_packages_keyboard(packages))
 
     elif data.startswith("cust:buy:"):
-        pkg_id = int(data.split(":")[2])
-        pkg = db.get_package(pkg_id)
-        if not pkg or not pkg["active"]:
-            _edit_or_send(bot, call, M.CUSTOMER_PKG_NONE, kb.customer_self_menu())
-            return
-        server = db.get_server(pkg["server_id"]) if pkg["server_id"] else None
-        if not server:
-            _edit_or_send(bot, call, M.CUSTOMER_PKG_NO_SERVER, kb.customer_self_menu())
-            return
-        user_name = html.escape(call.from_user.full_name or str(uid))
-        key_name  = f"{user_name} — {pkg['name']}"
-        limit_bytes = int(pkg["data_limit_gb"] * 1024 ** 3) if pkg["data_limit_gb"] else None
-        try:
-            vpn_key = oc.create_key(server["api_url"], server["cert_sha256"], key_name, limit_bytes)
-        except Exception as e:
-            _edit_or_send(bot, call, f"❌ Key မဖန်တီးနိုင်ပါ:\n<code>{html.escape(str(e))}</code>", kb.customer_self_menu())
-            return
-        expiry_dt = (datetime.utcnow() + timedelta(days=pkg["duration_days"])).isoformat()
-        db.add_key_record(
-            server_id=server["id"],
-            key_id=str(vpn_key.key_id),
-            name=key_name,
-            data_limit_gb=pkg["data_limit_gb"],
-            expiry_date=expiry_dt,
-        )
-        db.set_key_customer(server["id"], str(vpn_key.key_id), uid)
-        access_url = oc.apply_brand(vpn_key.access_url or "", ss.get_brand())
+        # Fail closed until Phase 2 payment verification is implemented.
         _edit_or_send(
             bot, call,
-            M.CUSTOMER_KEY_FROM_PKG.format(
-                pkg_name=html.escape(pkg["name"]),
-                expiry=expiry_dt[:10],
-                limit=_fmt_limit(pkg["data_limit_gb"]),
-                access_url=html.escape(access_url or "—"),
-            ),
+            "🛠️ ဝယ်ယူမှုစနစ် ပြင်ဆင်နေဆဲဖြစ်ပါသည်။ ငွေပေးချေမှု မပြုလုပ်သေးပါနှင့်။ Support ကို ဆက်သွယ်ပါ။",
             kb.customer_self_menu(),
         )
-        # Notify admin
-        from config import ADMIN_USER_ID as _ADMIN_ID
-        try:
-            bot.send_message(
-                _ADMIN_ID,
-                M.ADMIN_PKG_KEY_CREATED.format(
-                    user=user_name,
-                    pkg=html.escape(pkg["name"]),
-                    server=html.escape(server["name"]),
-                ),
-                parse_mode="HTML",
-            )
-        except Exception:
-            pass
+        return
 
     # ── Server: add (type selector) ────────────────────────────────────────
     elif data == "srv:add":

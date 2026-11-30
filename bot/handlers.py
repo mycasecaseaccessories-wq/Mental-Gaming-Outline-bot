@@ -957,15 +957,18 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
             _edit_or_send(bot, call, M.NO_ALL_PAYMENTS, kb.main_menu())
             return
         text = M.ALL_PAYMENTS_HEADER
-        grand = 0.0
+        grand = {}
         for row in summary:
+            currency = str(row["currency"] or "MMK").upper()
             text += M.ALL_PAYMENTS_KEY_ROW.format(
                 name=row["key_name"] or "—",
-                total=int(row["total"]),
+                total=f"{int(row['total']):,}",
+                currency=currency,
                 count=row["count"],
             )
-            grand += row["total"]
-        text += M.ALL_PAYMENTS_GRAND.format(grand=int(grand))
+            grand[currency] = grand.get(currency, 0.0) + float(row["total"] or 0)
+        totals_text = " / ".join(f"{int(amount):,} {currency}" for currency, amount in sorted(grand.items()))
+        text += M.ALL_PAYMENTS_GRAND.format(totals=totals_text)
         _edit_or_send(bot, call, text, kb.main_menu())
 
     elif data.startswith("pay:list:"):
@@ -981,7 +984,7 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
             _edit_or_send(bot, call, M.NO_PAYMENTS, kb.payment_menu(server_id, key_id))
             return
         text = M.PAYMENT_LIST_HEADER.format(name=name)
-        total = 0.0
+        totals = db.get_payment_totals_by_key_id(int(key_rec["id"]))
         for p in payments:
             text += M.PAYMENT_ITEM.format(
                 amount=p["amount"],
@@ -989,9 +992,10 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
                 date=p["paid_at"][:10] if p["paid_at"] else "—",
                 note=p["note"] or "—",
             )
-            if p["currency"] == "MMK":
-                total += p["amount"]
-        text += M.PAYMENT_TOTAL.format(total=int(total))
+        totals_text = " / ".join(
+            f"{int(amount):,} {currency}" for currency, amount in sorted(totals.items())
+        ) or "0"
+        text += M.PAYMENT_TOTAL.format(totals=totals_text)
         _edit_or_send(bot, call, text, kb.payment_menu(server_id, key_id))
 
     # ── Key: assign customer ───────────────────────────────────────────────
@@ -1656,13 +1660,16 @@ def _step_payment_note(message: telebot.types.Message, bot: telebot.TeleBot):
         note=note,
     )
     key_db_id = p.get("key_db_id")
-    key_total = db.get_payment_total_by_key_id(key_db_id) if key_db_id else 0.0
+    key_totals = db.get_payment_totals_by_key_id(key_db_id) if key_db_id else {}
+    totals_text = " / ".join(
+        f"{int(amount):,} {currency}" for currency, amount in sorted(key_totals.items())
+    ) or "0"
     _send(
         bot, message.chat.id,
         M.PAYMENT_ADDED.format(
             amount=int(p.get("amount", 0)),
             name=p.get("key_name", key_id),
-            total=int(key_total),
+            total=totals_text,
         ),
         kb.payment_menu(server_id, key_id),
     )

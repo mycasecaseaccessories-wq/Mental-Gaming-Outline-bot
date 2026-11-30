@@ -64,7 +64,7 @@ MY: dict[str, str] = {
     "BTN_LIST_PACKAGES":    "📋 Package စာရင်း",
     "ASK_PKG_SERVER":       "📦 <b>Package Server ရွေးပါ</b>\n\nဤ Package မှ Key ဖန်တီးမည့် Server ကို ရွေးပါ:",
     "ASK_PKG_NAME":         "📦 Package အမည် ရိုက်ထည့်ပါ:\n\n(ဥပမာ: <code>7 Days Basic</code> / <code>30 Days Pro</code>)",
-    "ASK_PKG_PRICE":        "💰 ဈေးနှုန်း (Currency ရွေးချယ်ပြီး ဈေးနှုန်းထည့်ပါ:\n\n(ဥပမာ: <code>3000</code> / <code>8000</code>)",
+    "ASK_PKG_PRICE":        "💰 ရွေးချယ်ထားသော Currency ဖြင့် ဈေးနှုန်းထည့်ပါ:\n\n(ဥပမာ: <code>3000</code> / <code>8000</code>)",
     "ASK_PKG_DURATION":     "📅 သက်တမ်း (ရက်) ထည့်ပါ:\n\n(ဥပမာ: <code>7</code> / <code>30</code>)",
     "ASK_PKG_DATA_LIMIT":   "💾 Data Limit (GB) ထည့်ပါ — မသတ်မှတ်ရင် <code>-</code> ပို့ပါ:\n\n(ဥပမာ: <code>50</code> / <code>100</code>)",
     "PACKAGE_CREATED":      "✅ Package <b>{name}</b> ဖန်တီးပြီးပြီ\n💰 {price} {currency} | 📅 {days} ရက် | 💾 {limit}",

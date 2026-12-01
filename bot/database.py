@@ -575,7 +575,7 @@ def create_purchase_order(customer_tg_id: int, customer_name: str, package) -> i
                 (customer_tg_id, customer_name, package["id"], package["name"],
                  int(package["price"]), str(package["currency"] or "MMK").upper(),
                  max(1, int(package["device_limit"] or 1)),
-            )
+            ))
             return int(cur.lastrowid)
         except sqlite3.IntegrityError:
             row = conn.execute(

@@ -2,6 +2,7 @@
 import io
 import json
 import logging
+import os
 import re
 import time
 
@@ -65,7 +66,12 @@ def _make_client(
     private_key_str: str | None,
 ) -> paramiko.SSHClient:
     client = paramiko.SSHClient()
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    # Only connect to hosts whose SSH host keys were verified and preloaded.
+    client.load_system_host_keys()
+    known_hosts_file = os.environ.get("SSH_KNOWN_HOSTS_FILE", "").strip()
+    if known_hosts_file:
+        client.load_host_keys(os.path.expanduser(known_hosts_file))
+    client.set_missing_host_key_policy(paramiko.RejectPolicy())
 
     connect_kwargs = dict(
         hostname=host,

@@ -1,0 +1,56 @@
+import os
+import sys
+import tempfile
+import unittest
+
+os.environ.setdefault("ENCRYPTION_KEY", "ci-only-not-a-production-secret")
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "bot"))
+
+import database as db
+
+
+class PurchaseOrderDatabaseTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        db.DB_PATH = os.path.join(self.temp_dir.name, "test.db")
+        db.init_db()
+        self.server_id = db.add_server(
+            "Test VPN", "https://127.0.0.1:1234/secret", "test-cert-fingerprint"
+        )
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_mmk_and_thb_package_currency_persists(self):
+        mmk_id = db.create_package("Monthly MMK", 30, 5000, self.server_id, 50, "MMK")
+        thb_id = db.create_package("Monthly THB", 30, 100, self.server_id, 50, "THB")
+        self.assertEqual(db.get_package(mmk_id)["currency"], "MMK")
+        self.assertEqual(db.get_package(thb_id)["currency"], "THB")
+
+    def test_duplicate_open_order_and_approval_claim(self):
+        package_id = db.create_package("Test 30 Days", 30, 5000, self.server_id, 20, "MMK")
+        package = db.get_package(package_id)
+
+        order_id = db.create_purchase_order(12345, "Test Customer", package)
+        duplicate_id = db.create_purchase_order(12345, "Test Customer", package)
+        self.assertEqual(order_id, duplicate_id)
+
+        self.assertTrue(db.attach_purchase_receipt(order_id, 12345, "telegram-file-id"))
+        self.assertFalse(db.attach_purchase_receipt(order_id, 12345, "second-file-id"))
+        self.assertTrue(db.claim_purchase_order(order_id, 999))
+        self.assertFalse(db.claim_purchase_order(order_id, 1000))
+
+        db.finish_purchase_order(order_id, 77)
+        self.assertEqual(db.get_purchase_order(order_id)["status"], "approved")
+
+    def test_payment_totals_never_mix_currencies(self):
+        db.add_payment(77, "Test Key", 5000, "MMK", "Myanmar payment")
+        db.add_payment(77, "Test Key", 100, "THB", "Thai payment")
+        self.assertEqual(
+            db.get_payment_totals_by_key_id(77),
+            {"MMK": 5000.0, "THB": 100.0},
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

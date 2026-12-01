@@ -1,11 +1,7 @@
-"""Transparent at-rest encryption for sensitive DB fields (Fernet / AES-128-CBC + HMAC).
+"""At-rest encryption for sensitive server credentials.
 
-The encryption key is derived from ENCRYPTION_KEY if set, otherwise from
-TELEGRAM_BOT_TOKEN. The key is NEVER stored in the database, so a leaked/backed-up
-`bot.db` alone cannot reveal SSH passwords, private keys, or Outline API secrets.
-
-Values are tagged with an "enc::" prefix so encrypted and legacy-plaintext values
-can coexist during migration and be told apart on read.
+New writes use ENCRYPTION_KEY. LEGACY_ENCRYPTION_KEY is read-only compatibility
+for values encrypted by older releases (which used TELEGRAM_BOT_TOKEN).
 """
 import base64
 import hashlib
@@ -15,20 +11,27 @@ import os
 from cryptography.fernet import Fernet, InvalidToken
 
 logger = logging.getLogger(__name__)
-
 _PREFIX = "enc::"
 
 
-def _derive_key() -> bytes:
-    secret = os.environ.get("ENCRYPTION_KEY") or os.environ.get("TELEGRAM_BOT_TOKEN", "")
-    if not secret:
-        logger.warning("No ENCRYPTION_KEY/TELEGRAM_BOT_TOKEN set — using insecure fallback key.")
-        secret = "outline-bot-insecure-default"
+def _fernet_for(secret: str) -> Fernet:
     digest = hashlib.sha256(secret.encode("utf-8")).digest()
-    return base64.urlsafe_b64encode(digest)
+    return Fernet(base64.urlsafe_b64encode(digest))
 
 
-_fernet = Fernet(_derive_key())
+_primary_secret = os.environ.get("ENCRYPTION_KEY", "").strip()
+if not _primary_secret:
+    raise RuntimeError(
+        "ENCRYPTION_KEY is required. Set a long, random, persistent secret before starting the bot."
+    )
+
+_fernet = _fernet_for(_primary_secret)
+_legacy_secret = os.environ.get("LEGACY_ENCRYPTION_KEY", "").strip()
+_legacy_fernet = (
+    _fernet_for(_legacy_secret)
+    if _legacy_secret and _legacy_secret != _primary_secret
+    else None
+)
 
 
 def is_encrypted(value) -> bool:
@@ -36,7 +39,7 @@ def is_encrypted(value) -> bool:
 
 
 def encrypt(value):
-    """Encrypt a string. Returns None/empty unchanged. Idempotent for already-encrypted values."""
+    """Encrypt a string with the primary key. Already-encrypted values are unchanged."""
     if not value or not isinstance(value, str):
         return value
     if is_encrypted(value):
@@ -46,11 +49,19 @@ def encrypt(value):
 
 
 def decrypt(value):
-    """Decrypt a value. Legacy plaintext (no prefix) is returned as-is."""
+    """Decrypt with the primary key, then the optional legacy migration key."""
     if not is_encrypted(value):
         return value
+    token = value[len(_PREFIX):].encode("ascii")
     try:
-        return _fernet.decrypt(value[len(_PREFIX):].encode("ascii")).decode("utf-8")
+        return _fernet.decrypt(token).decode("utf-8")
     except InvalidToken:
-        logger.error("Failed to decrypt a value — wrong key? Returning as-is.")
-        return value
+        if _legacy_fernet is not None:
+            try:
+                return _legacy_fernet.decrypt(token).decode("utf-8")
+            except InvalidToken:
+                pass
+        logger.error("Unable to decrypt stored credentials; check ENCRYPTION_KEY and LEGACY_ENCRYPTION_KEY.")
+        raise RuntimeError(
+            "Stored credentials could not be decrypted. Restore the correct encryption key; do not overwrite the database."
+        )

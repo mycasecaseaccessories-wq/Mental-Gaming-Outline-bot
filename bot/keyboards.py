@@ -272,9 +272,24 @@ def broadcast_confirm() -> types.InlineKeyboardMarkup:
 def customer_self_menu() -> types.InlineKeyboardMarkup:
     kb = types.InlineKeyboardMarkup(row_width=1)
     kb.add(
+        types.InlineKeyboardButton("📱 Manage Devices", callback_data="cust:devices"),
         types.InlineKeyboardButton(M.BTN_CUSTOMER_PACKAGES, callback_data="cust:packages"),
-        types.InlineKeyboardButton(M.BTN_REFRESH,           callback_data="cust:my_key"),
+        types.InlineKeyboardButton(M.BTN_REFRESH, callback_data="cust:my_key"),
     )
+    return kb
+
+
+def customer_devices_keyboard(devices, order_id: int, can_add: bool) -> types.InlineKeyboardMarkup:
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    for device in devices:
+        if device["status"] == "active":
+            kb.add(types.InlineKeyboardButton(
+                f"🗑️ Remove {device['device_name'][:24]}",
+                callback_data=f"cust:device_remove:{device['id']}",
+            ))
+    if can_add:
+        kb.add(types.InlineKeyboardButton("➕ Add Device", callback_data=f"cust:device_add:{order_id}"))
+    kb.add(types.InlineKeyboardButton(M.BACK, callback_data="cust:my_key"))
     return kb
 
 
@@ -310,7 +325,7 @@ def customer_packages_keyboard(packages) -> types.InlineKeyboardMarkup:
     """Customer view: one button per active package."""
     kb = types.InlineKeyboardMarkup(row_width=1)
     for p in packages:
-        label = f"📦 {p['name']} — {p['price']:,} MMK / {p['duration_days']} ရက်"
+        label = f"📦 {p['name']} — {p['price']:,} {p['currency'] or 'MMK'} / {p['duration_days']} ရက်"
         kb.add(types.InlineKeyboardButton(label, callback_data=f"cust:buy:{p['id']}"))
     kb.add(types.InlineKeyboardButton(M.BACK, callback_data="cust:my_key"))
     return kb
@@ -324,4 +339,33 @@ def server_select_for_pkg(servers) -> types.InlineKeyboardMarkup:
             f"🖥️ {s['name']}", callback_data=f"pkg:server:{s['id']}"
         ))
     kb.add(types.InlineKeyboardButton(M.BACK, callback_data="menu:packages"))
+    return kb
+
+
+def package_currency_choice() -> types.InlineKeyboardMarkup:
+    kb = types.InlineKeyboardMarkup(row_width=2)
+    kb.add(
+        types.InlineKeyboardButton("🇲🇲 MMK", callback_data="pkg:currency:MMK"),
+        types.InlineKeyboardButton("🇹🇭 THB", callback_data="pkg:currency:THB"),
+    )
+    kb.add(types.InlineKeyboardButton(M.CANCEL, callback_data="menu:packages"))
+    return kb
+
+
+def payment_review_keyboard(order_id: int) -> types.InlineKeyboardMarkup:
+    kb = types.InlineKeyboardMarkup(row_width=2)
+    kb.add(
+        types.InlineKeyboardButton("✅ Approve & Create Key", callback_data=f"payorder:approve:{order_id}"),
+        types.InlineKeyboardButton("❌ Reject", callback_data=f"payorder:reject:{order_id}"),
+    )
+    return kb
+
+
+def payment_currency_choice() -> types.InlineKeyboardMarkup:
+    kb = types.InlineKeyboardMarkup(row_width=2)
+    kb.add(
+        types.InlineKeyboardButton("🇲🇲 MMK", callback_data="pay:currency:MMK"),
+        types.InlineKeyboardButton("🇹🇭 THB", callback_data="pay:currency:THB"),
+    )
+    kb.add(types.InlineKeyboardButton(M.CANCEL, callback_data="menu:main"))
     return kb

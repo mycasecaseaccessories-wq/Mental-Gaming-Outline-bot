@@ -109,6 +109,39 @@ def init_db():
             created_at    TEXT    DEFAULT (datetime('now')),
             FOREIGN KEY (server_id) REFERENCES servers(id) ON DELETE SET NULL
         );
+
+        CREATE TABLE IF NOT EXISTS purchase_orders (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_tg_id  INTEGER NOT NULL,
+            customer_name   TEXT,
+            package_id      INTEGER NOT NULL,
+            package_name    TEXT NOT NULL,
+            amount          INTEGER NOT NULL,
+            currency        TEXT NOT NULL,
+            device_limit    INTEGER NOT NULL DEFAULT 1,
+            status          TEXT NOT NULL DEFAULT 'awaiting_receipt',
+            receipt_file_id TEXT,
+            payment_method  TEXT,
+            key_db_id       INTEGER,
+            reviewed_by     INTEGER,
+            reviewed_at     TEXT,
+            created_at      TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS customer_devices (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id        INTEGER NOT NULL,
+            customer_tg_id  INTEGER NOT NULL,
+            device_name     TEXT NOT NULL,
+            server_id       INTEGER NOT NULL,
+            key_id          TEXT NOT NULL,
+            key_db_id       INTEGER NOT NULL,
+            status          TEXT NOT NULL DEFAULT 'active',
+            created_at      TEXT DEFAULT (datetime('now')),
+            revoked_at      TEXT,
+            UNIQUE(server_id, key_id),
+            FOREIGN KEY(order_id) REFERENCES purchase_orders(id) ON DELETE CASCADE
+        );
         """)
     _migrate()
 
@@ -152,6 +185,64 @@ def _migrate():
                     pass
 
         _encrypt_existing_servers(conn)
+
+        # Purchase order table: safe additive migration for existing installations.
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS purchase_orders (
+                id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                customer_tg_id  INTEGER NOT NULL,
+                customer_name   TEXT,
+                package_id      INTEGER NOT NULL,
+                package_name    TEXT NOT NULL,
+                amount          INTEGER NOT NULL,
+                currency        TEXT NOT NULL,
+                status          TEXT NOT NULL DEFAULT 'awaiting_receipt',
+                receipt_file_id TEXT,
+                payment_method  TEXT,
+                key_db_id       INTEGER,
+                reviewed_by     INTEGER,
+                reviewed_at     TEXT,
+                created_at      TEXT DEFAULT (datetime('now'))
+            )
+        """)
+        conn.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_purchase_orders_one_open_customer
+            ON purchase_orders(customer_tg_id)
+            WHERE status IN ('awaiting_receipt','under_review','processing')
+        """)
+        # Package-level device cap; legacy packages safely default to one device.
+        existing_pkg_cols = {r[1] for r in conn.execute("PRAGMA table_info(packages)")}
+        if "device_limit" not in existing_pkg_cols:
+            conn.execute("ALTER TABLE packages ADD COLUMN device_limit INTEGER NOT NULL DEFAULT 1")
+        existing_order_cols = {r[1] for r in conn.execute("PRAGMA table_info(purchase_orders)")}
+        if "device_limit" not in existing_order_cols:
+            conn.execute("ALTER TABLE purchase_orders ADD COLUMN device_limit INTEGER NOT NULL DEFAULT 1")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS customer_devices (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                order_id INTEGER NOT NULL,
+                customer_tg_id INTEGER NOT NULL,
+                device_name TEXT NOT NULL,
+                server_id INTEGER NOT NULL,
+                key_id TEXT NOT NULL,
+                key_db_id INTEGER NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active',
+                created_at TEXT DEFAULT (datetime('now')),
+                revoked_at TEXT,
+                UNIQUE(server_id, key_id),
+                FOREIGN KEY(order_id) REFERENCES purchase_orders(id) ON DELETE CASCADE
+            )
+        """)
+
+        # Backfill the original key as Device 1 for existing approved purchases.
+        conn.execute("""
+            INSERT OR IGNORE INTO customer_devices
+                (order_id, customer_tg_id, device_name, server_id, key_id, key_db_id)
+            SELECT po.id, po.customer_tg_id, 'Device 1', k.server_id, k.key_id, k.id
+            FROM purchase_orders po
+            JOIN keys k ON k.id = po.key_db_id
+            WHERE po.status='approved'
+        """)
 
         # packages table migration (new table — safe to run on existing DBs)
         conn.execute("""
@@ -314,7 +405,7 @@ def get_key_by_customer(tg_user_id: int):
             """SELECT k.*, s.name AS server_name
                FROM keys k JOIN servers s ON k.server_id = s.id
                WHERE k.customer_tg_id = ?
-               ORDER BY k.id""",
+               ORDER BY k.is_disabled ASC, k.id""",
             (tg_user_id,),
         ).fetchall()
 
@@ -442,28 +533,133 @@ def get_all_payments():
 
 
 def get_payment_summary_by_key():
-    """Return per-key totals: [{key_name, total, count}] sorted by total desc."""
+    """Return totals separated by currency; never add MMK and THB together."""
     with get_conn() as conn:
         return conn.execute(
             """
-            SELECT key_name,
-                   SUM(CASE WHEN currency='MMK' THEN amount ELSE 0 END) AS total,
-                   COUNT(*) AS count
+            SELECT key_name, currency, SUM(amount) AS total, COUNT(*) AS count
             FROM payments
-            GROUP BY key_name
-            ORDER BY total DESC
+            GROUP BY key_name, currency
+            ORDER BY currency, total DESC
             """
         ).fetchall()
 
 
-def get_payment_total_by_key_id(key_db_id: int) -> float:
-    """Return cumulative MMK total for a single key."""
+def get_payment_totals_by_key_id(key_db_id: int) -> dict:
+    """Return payment totals grouped by currency for a single key."""
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT currency, SUM(amount) AS total FROM payments WHERE key_db_id=? GROUP BY currency",
+            (key_db_id,),
+        ).fetchall()
+        return {str(row["currency"]): float(row["total"] or 0) for row in rows}
+
+
+def get_payment_total_by_key_id(key_db_id: int, currency: str = "MMK") -> float:
+    """Return cumulative total for a key in one currency."""
     with get_conn() as conn:
         row = conn.execute(
-            "SELECT SUM(amount) FROM payments WHERE key_db_id=? AND currency='MMK'",
-            (key_db_id,),
+            "SELECT SUM(amount) FROM payments WHERE key_db_id=? AND currency=?",
+            (key_db_id, currency.upper()),
         ).fetchone()
         return float(row[0] or 0)
+
+
+def create_purchase_order(customer_tg_id: int, customer_name: str, package) -> int:
+    """Create one pending order; prevent multiple open orders for the same user/package."""
+    with get_conn() as conn:
+        row = conn.execute(
+            """SELECT id FROM purchase_orders
+               WHERE customer_tg_id=?
+               AND status IN ('awaiting_receipt','under_review','processing')
+               ORDER BY id DESC LIMIT 1""",
+            (customer_tg_id,),
+        ).fetchone()
+        if row:
+            return int(row["id"])
+        try:
+            cur = conn.execute(
+                """INSERT INTO purchase_orders
+                   (customer_tg_id, customer_name, package_id, package_name, amount, currency, device_limit, status)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, 'awaiting_receipt')""",
+                (customer_tg_id, customer_name, package["id"], package["name"],
+                 int(package["price"]), str(package["currency"] or "MMK").upper(),
+                 max(1, int(package["device_limit"] or 1)),
+            ))
+            return int(cur.lastrowid)
+        except sqlite3.IntegrityError:
+            row = conn.execute(
+                """SELECT id FROM purchase_orders
+                   WHERE customer_tg_id=?
+                   AND status IN ('awaiting_receipt','under_review','processing')
+                   ORDER BY id DESC LIMIT 1""",
+                (customer_tg_id,),
+            ).fetchone()
+            if row:
+                return int(row["id"])
+            raise
+
+
+def get_open_purchase_order(customer_tg_id: int):
+    with get_conn() as conn:
+        return conn.execute(
+            """SELECT * FROM purchase_orders
+               WHERE customer_tg_id=? AND status IN ('awaiting_receipt','under_review')
+               ORDER BY id DESC LIMIT 1""",
+            (customer_tg_id,),
+        ).fetchone()
+
+
+def get_purchase_order(order_id: int):
+    with get_conn() as conn:
+        return conn.execute("SELECT * FROM purchase_orders WHERE id=?", (order_id,)).fetchone()
+
+
+def attach_purchase_receipt(order_id: int, customer_tg_id: int, file_id: str, payment_method: str = "manual"):
+    with get_conn() as conn:
+        cur = conn.execute(
+            """UPDATE purchase_orders SET receipt_file_id=?, payment_method=?, status='under_review'
+               WHERE id=? AND customer_tg_id=? AND status='awaiting_receipt'""",
+            (file_id, payment_method, order_id, customer_tg_id),
+        )
+        return cur.rowcount == 1
+
+
+def claim_purchase_order(order_id: int, admin_id: int):
+    """Atomic one-time claim; repeated approve taps cannot issue duplicate keys."""
+    with get_conn() as conn:
+        cur = conn.execute(
+            """UPDATE purchase_orders SET status='processing', reviewed_by=?, reviewed_at=datetime('now')
+               WHERE id=? AND status='under_review' AND receipt_file_id IS NOT NULL""",
+            (admin_id, order_id),
+        )
+        return cur.rowcount == 1
+
+
+def finish_purchase_order(order_id: int, key_db_id: int):
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE purchase_orders SET status='approved', key_db_id=? WHERE id=? AND status='processing'",
+            (key_db_id, order_id),
+        )
+
+
+def reset_purchase_order(order_id: int):
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE purchase_orders SET status='under_review', reviewed_by=NULL, reviewed_at=NULL WHERE id=? AND status='processing'",
+            (order_id,),
+        )
+
+
+def reject_purchase_order(order_id: int, admin_id: int):
+    with get_conn() as conn:
+        cur = conn.execute(
+            """UPDATE purchase_orders SET status='rejected', reviewed_by=?, reviewed_at=datetime('now')
+               WHERE id=? AND status='under_review'""",
+            (admin_id, order_id),
+        )
+        return cur.rowcount == 1
 
 
 # ── Packages ───────────────────────────────────────────────────────────────
@@ -475,12 +671,13 @@ def create_package(
     server_id: int,
     data_limit_gb=None,
     currency: str = "MMK",
+    device_limit: int = 1,
 ) -> int:
     with get_conn() as conn:
         cur = conn.execute(
-            """INSERT INTO packages (name, duration_days, data_limit_gb, price, currency, server_id)
-               VALUES (?, ?, ?, ?, ?, ?)""",
-            (name, duration_days, data_limit_gb, price, currency, server_id),
+            """INSERT INTO packages (name, duration_days, data_limit_gb, price, currency, server_id, device_limit)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (name, duration_days, data_limit_gb, price, currency.upper(), server_id, max(1, int(device_limit))),
         )
         return cur.lastrowid
 
@@ -489,7 +686,7 @@ def get_packages(active_only: bool = False):
     with get_conn() as conn:
         if active_only:
             return conn.execute(
-                "SELECT * FROM packages WHERE active=1 ORDER BY price ASC"
+                "SELECT * FROM packages WHERE active=1 ORDER BY currency, price ASC"
             ).fetchall()
         return conn.execute(
             "SELECT * FROM packages ORDER BY id DESC"
@@ -521,6 +718,127 @@ def set_key_customer(server_id: int, key_id: str, tg_user_id: int):
         conn.execute(
             "UPDATE keys SET customer_tg_id=? WHERE server_id=? AND key_id=?",
             (tg_user_id, server_id, key_id),
+        )
+
+
+
+def get_key_record_by_db_id(key_db_id: int):
+    with get_conn() as conn:
+        return conn.execute("SELECT * FROM keys WHERE id=?", (key_db_id,)).fetchone()
+
+
+def add_customer_device(order_id: int, customer_tg_id: int, device_name: str,
+                        server_id: int, key_id: str, key_db_id: int) -> int:
+    with get_conn() as conn:
+        cur = conn.execute(
+            """INSERT INTO customer_devices
+               (order_id, customer_tg_id, device_name, server_id, key_id, key_db_id)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (order_id, customer_tg_id, device_name.strip(), server_id, key_id, key_db_id),
+        )
+        return int(cur.lastrowid)
+
+
+def reserve_customer_device(order_id: int, customer_tg_id: int, device_name: str,
+                            server_id: int, device_limit: int) -> int | None:
+    """Atomically reserve a device slot before creating a remote Outline key."""
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(
+            """DELETE FROM customer_devices
+               WHERE order_id=? AND customer_tg_id=? AND status='pending'
+                 AND created_at < datetime('now', '-10 minutes')""",
+            (order_id, customer_tg_id),
+        )
+        row = conn.execute(
+            """SELECT COUNT(*) AS n FROM customer_devices
+               WHERE order_id=? AND customer_tg_id=?
+                 AND (status='active' OR (status='pending' AND created_at >= datetime('now', '-10 minutes')))""",
+            (order_id, customer_tg_id),
+        ).fetchone()
+        if int(row["n"]) >= max(1, int(device_limit)):
+            return None
+        token = "pending:" + secrets.token_hex(16)
+        cur = conn.execute(
+            """INSERT INTO customer_devices
+               (order_id, customer_tg_id, device_name, server_id, key_id, key_db_id, status)
+               VALUES (?, ?, ?, ?, ?, 0, 'pending')""",
+            (order_id, customer_tg_id, device_name.strip(), server_id, token),
+        )
+        return int(cur.lastrowid)
+
+
+def complete_customer_device_reservation(device_id: int, server_id: int,
+                                         key_id: str, key_db_id: int) -> bool:
+    with get_conn() as conn:
+        cur = conn.execute(
+            """UPDATE customer_devices
+               SET server_id=?, key_id=?, key_db_id=?, status='active'
+               WHERE id=? AND status='pending'""",
+            (server_id, key_id, key_db_id, device_id),
+        )
+        return cur.rowcount == 1
+
+
+def cancel_customer_device_reservation(device_id: int):
+    with get_conn() as conn:
+        conn.execute(
+            "DELETE FROM customer_devices WHERE id=? AND status='pending'",
+            (device_id,),
+        )
+
+
+def get_customer_devices(order_id: int, customer_tg_id: int):
+    with get_conn() as conn:
+        return conn.execute(
+            """SELECT * FROM customer_devices
+               WHERE order_id=? AND customer_tg_id=? ORDER BY id""",
+            (order_id, customer_tg_id),
+        ).fetchall()
+
+
+def count_active_customer_devices(order_id: int, customer_tg_id: int) -> int:
+    with get_conn() as conn:
+        row = conn.execute(
+            """SELECT COUNT(*) AS n FROM customer_devices
+               WHERE order_id=? AND customer_tg_id=? AND status='active'""",
+            (order_id, customer_tg_id),
+        ).fetchone()
+        return int(row["n"])
+
+
+def get_latest_active_purchase_order(customer_tg_id: int):
+    with get_conn() as conn:
+        return conn.execute(
+            """SELECT * FROM purchase_orders
+               WHERE customer_tg_id=? AND status='approved'
+               ORDER BY id DESC LIMIT 1""",
+            (customer_tg_id,),
+        ).fetchone()
+
+
+def get_customer_device(device_id: int, customer_tg_id: int):
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT * FROM customer_devices WHERE id=? AND customer_tg_id=?",
+            (device_id, customer_tg_id),
+        ).fetchone()
+
+
+def mark_customer_device_revoked(device_id: int):
+    with get_conn() as conn:
+        conn.execute(
+            """UPDATE customer_devices SET status='revoked', revoked_at=datetime('now')
+               WHERE id=? AND status='active'""",
+            (device_id,),
+        )
+
+
+def delete_customer_device_by_key(server_id: int, key_id: str):
+    with get_conn() as conn:
+        conn.execute(
+            "DELETE FROM customer_devices WHERE server_id=? AND key_id=?",
+            (server_id, key_id),
         )
 
 

@@ -12,3 +12,7 @@ SHARE_BASE_URL = os.environ.get(
     "SHARE_BASE_URL",
     f"https://{_replit_domain}" if _replit_domain else "",
 )
+
+# Optional manual payment instructions. Configure on the VPS; never commit account secrets.
+PAYMENT_MMK_INSTRUCTIONS = os.environ.get("PAYMENT_MMK_INSTRUCTIONS", "").strip()
+PAYMENT_THB_INSTRUCTIONS = os.environ.get("PAYMENT_THB_INSTRUCTIONS", "").strip()

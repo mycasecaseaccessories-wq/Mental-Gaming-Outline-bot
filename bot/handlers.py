@@ -12,7 +12,7 @@ import messages as M
 import outline_client as oc
 import settings_store as ss
 import ssh_client as sc
-from config import SHARE_BASE_URL
+from config import SHARE_BASE_URL, PAYMENT_MMK_INSTRUCTIONS, PAYMENT_THB_INSTRUCTIONS, ADMIN_USER_ID
 
 logger = logging.getLogger(__name__)
 
@@ -133,6 +133,9 @@ def handle_start(bot: telebot.TeleBot, message: telebot.types.Message):
         return
 
     key_rec = keys[0]
+    if key_rec["is_disabled"]:
+        _send(bot, message.chat.id, "🚫 သင့် VPN Key ကို ပိတ်ထားပါသည်။ Support ကို ဆက်သွယ်ပါ။", kb.customer_self_menu())
+        return
     server = db.get_server(key_rec["server_id"])
     access_url = ""
     if server:
@@ -175,6 +178,9 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
             _edit_or_send(bot, call, M.CUSTOMER_NO_KEY, kb.customer_self_menu())
             return
         key_rec = keys[0]
+        if key_rec["is_disabled"]:
+            _edit_or_send(bot, call, "🚫 သင့် VPN Key ကို ပိတ်ထားပါသည်။ Support ကို ဆက်သွယ်ပါ။", kb.customer_self_menu())
+            return
         server = db.get_server(key_rec["server_id"])
         access_url = ""
         if server:
@@ -199,7 +205,224 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
         )
         return
 
+    # Customer device management (each registered device gets its own Outline key).
+    if data == "cust:devices":
+        order = db.get_latest_active_purchase_order(uid)
+        if not order:
+            _edit_or_send(bot, call, "📱 အတည်ပြုထားသော Subscription မရှိသေးပါ။ Package ဝယ်ယူပြီး Admin အတည်ပြုချက်ကို စောင့်ပါ။", kb.customer_self_menu())
+            return
+        devices = db.get_customer_devices(int(order["id"]), uid)
+        active_count = db.count_active_customer_devices(int(order["id"]), uid)
+        limit = max(1, int(order["device_limit"] or 1))
+        lines = [f"📱 <b>သင့် Device များ</b> — {active_count}/{limit}", ""]
+        server_keys_cache = {}
+        for d in devices:
+            status = "🟢 Active" if d["status"] == "active" else "⚪ Revoked"
+            lines.append(f"• {html.escape(d['device_name'])} — {status}")
+            if d["status"] == "active":
+                access_url = ""
+                server_id = int(d["server_id"])
+                if server_id not in server_keys_cache:
+                    server = db.get_server(server_id)
+                    try:
+                        server_keys_cache[server_id] = (
+                            oc.list_keys(server["api_url"], server["cert_sha256"]) if server else []
+                        )
+                    except Exception:
+                        logger.exception("Could not refresh device keys for customer %s", uid)
+                        server_keys_cache[server_id] = []
+                for remote_key in server_keys_cache[server_id]:
+                    if str(remote_key.key_id) == str(d["key_id"]):
+                        access_url = oc.apply_brand(remote_key.access_url or "", ss.get_brand())
+                        break
+                if access_url:
+                    lines.append(f"  🔗 <code>{html.escape(access_url)}</code>")
+        if not devices:
+            lines.append("Device မရှိသေးပါ။")
+        lines.extend(["", "Device တစ်လုံးစီအတွက် VPN Key သီးသန့်ထုတ်ပေးပါမည်။"])
+        _edit_or_send(
+            bot, call, "\n".join(lines),
+            kb.customer_devices_keyboard(devices, int(order["id"]), active_count < limit),
+        )
+        return
+
+    if data.startswith("cust:device_add:"):
+        if _is_admin(uid):
+            return
+        order_id = int(data.split(":")[2])
+        order = db.get_purchase_order(order_id)
+        latest = db.get_latest_active_purchase_order(uid)
+        if not order or int(order["customer_tg_id"]) != uid or not latest or int(latest["id"]) != order_id:
+            _edit_or_send(bot, call, "⚠️ ဒီ Subscription ကို အသုံးပြု၍ Device ထပ်ထည့်၍ မရပါ။", kb.customer_self_menu())
+            return
+        if db.count_active_customer_devices(order_id, uid) >= max(1, int(order["device_limit"] or 1)):
+            _edit_or_send(bot, call, "⚠️ Package ရဲ့ Device အရေအတွက် ပြည့်နေပါပြီ။", kb.customer_self_menu())
+            return
+        _pending[uid] = {"flow": "customer_device_add", "order_id": order_id}
+        msg = bot.send_message(call.message.chat.id, "📱 Device အမည်ထည့်ပါ (ဥပမာ: iPhone 15 / Windows PC):")
+        bot.register_next_step_handler(msg, _step_customer_device_name, bot)
+        return
+
+    if data.startswith("cust:device_remove:"):
+        if _is_admin(uid):
+            return
+        device_id = int(data.split(":")[2])
+        device = db.get_customer_device(device_id, uid)
+        if not device or device["status"] != "active":
+            _edit_or_send(bot, call, "⚠️ Device မတွေ့ပါ သို့မဟုတ် ပိတ်ပြီးသားဖြစ်သည်။", kb.customer_self_menu())
+            return
+        server = db.get_server(int(device["server_id"]))
+        try:
+            if not server or not oc.delete_key(server["api_url"], server["cert_sha256"], str(device["key_id"])):
+                raise RuntimeError("Outline key revocation failed")
+            db.set_key_disabled(int(device["server_id"]), str(device["key_id"]), True)
+            db.mark_customer_device_revoked(device_id)
+            _edit_or_send(bot, call, "✅ Device ကို VPN အသုံးပြုခွင့်မှ ဖယ်ရှားလိုက်ပါပြီ။", kb.customer_self_menu())
+        except Exception:
+            logger.exception("Could not revoke customer device %s", device_id)
+            _edit_or_send(bot, call, "❌ Device ကို ပိတ်မရသေးပါ။ နောက်တစ်ကြိမ် ပြန်ကြိုးစားပါ။", kb.customer_self_menu())
+        return
+
+    # Customer package browsing and order creation (must run before admin-only router).
+    if data == "cust:packages":
+        db.upsert_customer(uid, call.from_user.full_name, call.from_user.username)
+        packages = db.get_packages(active_only=True)
+        if not packages:
+            _edit_or_send(bot, call, M.CUSTOMER_PKG_NONE, kb.customer_self_menu())
+            return
+        text = M.CUSTOMER_PKG_HEADER
+        for p in packages:
+            text += M.CUSTOMER_PKG_ITEM.format(
+                name=html.escape(p["name"]),
+                price=f"{p['price']:,}",
+                currency=p["currency"] or "MMK",
+                days=p["duration_days"],
+                limit=_fmt_limit(p["data_limit_gb"]),
+                devices=int(p["device_limit"] or 1),
+            )
+        _edit_or_send(bot, call, text, kb.customer_packages_keyboard(packages))
+        return
+
+    if data.startswith("cust:buy:"):
+        try:
+            pkg_id = int(data.split(":")[2])
+        except (ValueError, IndexError):
+            _edit_or_send(bot, call, "Invalid package.", kb.customer_self_menu())
+            return
+        pkg = db.get_package(pkg_id)
+        if not pkg or not pkg["active"]:
+            _edit_or_send(bot, call, M.CUSTOMER_PKG_NONE, kb.customer_self_menu())
+            return
+        if not pkg["server_id"] or not db.get_server(pkg["server_id"]):
+            _edit_or_send(bot, call, M.CUSTOMER_PKG_NO_SERVER, kb.customer_self_menu())
+            return
+        db.upsert_customer(uid, call.from_user.full_name, call.from_user.username)
+        order_id = db.create_purchase_order(uid, call.from_user.full_name or str(uid), pkg)
+        order = db.get_purchase_order(order_id)
+        if int(order["package_id"]) != pkg_id:
+            _edit_or_send(bot, call, f"🧾 Order #{order_id} တစ်ခု ရှိနေပြီးဖြစ်သည်။ အဲဒီ Order ကို အရင်ပြီးစီးအောင်လုပ်ပါ။", kb.customer_self_menu())
+            return
+        if order["status"] in ("under_review", "processing", "approved"):
+            _edit_or_send(bot, call, f"🧾 Order #{order_id} ကို လက်ခံထားပြီးဖြစ်သည်။ Payment အတည်ပြုချက်ကို စောင့်ပေးပါ။", kb.customer_self_menu())
+            return
+        instructions = PAYMENT_MMK_INSTRUCTIONS if (pkg["currency"] or "MMK").upper() == "MMK" else PAYMENT_THB_INSTRUCTIONS
+        if not instructions:
+            instructions = "Payment account details မသတ်မှတ်ရသေးပါ။ ငွေလွှဲမလုပ်မီ Admin ကို ဆက်သွယ်ပါ။"
+        _edit_or_send(
+            bot, call,
+            M.PAYMENT_ORDER_CREATED.format(
+                order_id=order_id,
+                package_name=html.escape(pkg["name"]),
+                amount=f"{int(pkg['price']):,}",
+                currency=(pkg["currency"] or "MMK").upper(),
+                instructions=html.escape(instructions),
+            ),
+            kb.customer_self_menu(),
+        )
+        return
+
     if not _is_admin(uid):
+        return
+
+    # ── Payment order review ───────────────────────────────────────────────
+    if data.startswith("payorder:approve:"):
+        order_id = int(data.split(":")[2])
+        if not db.claim_purchase_order(order_id, uid):
+            _edit_or_send(bot, call, "⚠️ ဒီ Order ကို စစ်ဆေးပြီးသား သို့မဟုတ် လက်ရှိလုပ်ဆောင်နေပါသည်။", kb.main_menu())
+            return
+        order = db.get_purchase_order(order_id)
+        pkg = db.get_package(order["package_id"]) if order else None
+        server = db.get_server(pkg["server_id"]) if pkg and pkg["server_id"] else None
+        vpn_key = None
+        key_db_id = None
+        try:
+            if not order or not pkg or not server:
+                raise RuntimeError("Order package/server not found.")
+            key_name = f"{order['customer_name'] or order['customer_tg_id']} — {order['package_name']}"
+            limit_bytes = int(pkg["data_limit_gb"] * 1024 ** 3) if pkg["data_limit_gb"] else None
+            vpn_key = oc.create_key(server["api_url"], server["cert_sha256"], key_name, limit_bytes)
+            expiry_dt = (datetime.utcnow() + timedelta(days=int(pkg["duration_days"]))).isoformat()
+            key_db_id = db.add_key_record(
+                server_id=server["id"], key_id=str(vpn_key.key_id), name=key_name,
+                data_limit_gb=pkg["data_limit_gb"], expiry_date=expiry_dt,
+            )
+            db.set_key_customer(server["id"], str(vpn_key.key_id), int(order["customer_tg_id"]))
+            db.add_customer_device(
+                order_id=order_id,
+                customer_tg_id=int(order["customer_tg_id"]),
+                device_name="Device 1",
+                server_id=server["id"],
+                key_id=str(vpn_key.key_id),
+                key_db_id=key_db_id,
+            )
+            db.add_payment(
+                key_db_id=key_db_id, key_name=key_name,
+                amount=order["amount"], currency=order["currency"],
+                note=f"Manual payment approved — Order #{order_id}",
+            )
+            db.finish_purchase_order(order_id, key_db_id)
+        except Exception:
+            if vpn_key is not None and server:
+                oc.delete_key(server["api_url"], server["cert_sha256"], str(vpn_key.key_id))
+            if key_db_id is not None and server and vpn_key is not None:
+                db.delete_customer_device_by_key(server["id"], str(vpn_key.key_id))
+                db.delete_key_record_by_vpn_id(server["id"], str(vpn_key.key_id))
+            db.reset_purchase_order(order_id)
+            logger.exception("Payment approval failed for order %s", order_id)
+            _edit_or_send(bot, call, f"❌ Order #{order_id} ကို အတည်ပြုမအောင်မြင်ပါ။ Order ကို ပြန်စစ်ဆေးရန် Pending အဖြစ်ထားခဲ့သည်။", kb.main_menu())
+            return
+
+        access_url = oc.apply_brand(vpn_key.access_url or "", ss.get_brand())
+        try:
+            bot.send_message(
+                int(order["customer_tg_id"]),
+                M.PAYMENT_KEY_READY.format(
+                    package_name=html.escape(order["package_name"]),
+                    expiry=expiry_dt[:10],
+                    limit=_fmt_limit(pkg["data_limit_gb"]),
+                    access_url=html.escape(access_url or "—"),
+                    devices=int(order["device_limit"] or 1),
+                ),
+                parse_mode="HTML",
+                reply_markup=kb.customer_self_menu(),
+            )
+        except Exception:
+            logger.exception("Payment approved but customer notification failed for order %s", order_id)
+        _edit_or_send(bot, call, f"✅ Order #{order_id} အတည်ပြုပြီး VPN Key ထုတ်ပေးပြီးပါပြီ။", kb.main_menu())
+        return
+
+    elif data.startswith("payorder:reject:"):
+        order_id = int(data.split(":")[2])
+        if not db.reject_purchase_order(order_id, uid):
+            _edit_or_send(bot, call, "⚠️ ဒီ Order ကို စစ်ဆေးပြီးသား သို့မဟုတ် မတွေ့ပါ။", kb.main_menu())
+            return
+        order = db.get_purchase_order(order_id)
+        if order:
+            try:
+                bot.send_message(int(order["customer_tg_id"]), M.PAYMENT_ORDER_REJECTED.format(order_id=order_id))
+            except Exception:
+                logger.exception("Could not notify customer about rejected order %s", order_id)
+        _edit_or_send(bot, call, f"❌ Order #{order_id} ကို ပယ်ချပြီးပါပြီ။", kb.main_menu())
         return
 
     # ── Language ───────────────────────────────────────────────────────────
@@ -403,9 +626,10 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
             tpl = M.PACKAGE_ITEM_ON if p["active"] else M.PACKAGE_ITEM_OFF
             text += tpl.format(
                 name=p["name"],
-                price=f"{p['price']:,}",
+                price=f"{p['price']:,} {p['currency'] or 'MMK'}",
                 days=p["duration_days"],
                 limit=_fmt_limit(p["data_limit_gb"]),
+                devices=int(p["device_limit"] or 1),
                 server=servers.get(p["server_id"], "—"),
             )
         _edit_or_send(bot, call, text, kb.package_list_keyboard(packages))
@@ -427,6 +651,19 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
         msg = bot.send_message(call.message.chat.id, M.ASK_PKG_NAME, parse_mode="HTML")
         bot.register_next_step_handler(msg, _step_pkg_name, bot)
 
+    elif data.startswith("pkg:currency:"):
+        currency = data.split(":")[2].upper()
+        if currency not in ("MMK", "THB"):
+            _edit_or_send(bot, call, "Invalid currency.", kb.package_admin_menu())
+            return
+        p = _pending.get(uid)
+        if not p or p.get("flow") != "pkg_create":
+            _edit_or_send(bot, call, M.CANCELLED, kb.package_admin_menu())
+            return
+        p["pkg_currency"] = currency
+        msg = bot.send_message(call.message.chat.id, M.ASK_PKG_PRICE, parse_mode="HTML")
+        bot.register_next_step_handler(msg, _step_pkg_price, bot)
+
     elif data.startswith("pkg:toggle:"):
         parts = data.split(":")
         pkg_id, make_active = int(parts[2]), parts[3] == "1"
@@ -442,9 +679,10 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
                 tpl = M.PACKAGE_ITEM_ON if p["active"] else M.PACKAGE_ITEM_OFF
                 text += tpl.format(
                     name=p["name"],
-                    price=f"{p['price']:,}",
+                    price=f"{p['price']:,} {p['currency'] or 'MMK'}",
                     days=p["duration_days"],
                     limit=_fmt_limit(p["data_limit_gb"]),
+                    devices=int(p["device_limit"] or 1),
                     server=servers.get(p["server_id"], "—"),
                 )
             _edit_or_send(bot, call, msg_text + "\n\n" + text, kb.package_list_keyboard(packages))
@@ -465,78 +703,10 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
                     price=f"{p['price']:,}",
                     days=p["duration_days"],
                     limit=_fmt_limit(p["data_limit_gb"]),
+                    devices=int(p["device_limit"] or 1),
                     server=servers.get(p["server_id"], "—"),
                 )
             _edit_or_send(bot, call, M.PACKAGE_DELETED + "\n\n" + text, kb.package_list_keyboard(packages))
-
-    # ── Package (customer buy) ─────────────────────────────────────────────
-    elif data == "cust:packages":
-        packages = db.get_packages(active_only=True)
-        if not packages:
-            _edit_or_send(bot, call, M.CUSTOMER_PKG_NONE, kb.customer_self_menu())
-            return
-        text = M.CUSTOMER_PKG_HEADER
-        for p in packages:
-            text += M.CUSTOMER_PKG_ITEM.format(
-                name=p["name"],
-                price=f"{p['price']:,}",
-                days=p["duration_days"],
-                limit=_fmt_limit(p["data_limit_gb"]),
-            )
-        _edit_or_send(bot, call, text, kb.customer_packages_keyboard(packages))
-
-    elif data.startswith("cust:buy:"):
-        pkg_id = int(data.split(":")[2])
-        pkg = db.get_package(pkg_id)
-        if not pkg or not pkg["active"]:
-            _edit_or_send(bot, call, M.CUSTOMER_PKG_NONE, kb.customer_self_menu())
-            return
-        server = db.get_server(pkg["server_id"]) if pkg["server_id"] else None
-        if not server:
-            _edit_or_send(bot, call, M.CUSTOMER_PKG_NO_SERVER, kb.customer_self_menu())
-            return
-        user_name = html.escape(call.from_user.full_name or str(uid))
-        key_name  = f"{user_name} — {pkg['name']}"
-        limit_bytes = int(pkg["data_limit_gb"] * 1024 ** 3) if pkg["data_limit_gb"] else None
-        try:
-            vpn_key = oc.create_key(server["api_url"], server["cert_sha256"], key_name, limit_bytes)
-        except Exception as e:
-            _edit_or_send(bot, call, f"❌ Key မဖန်တီးနိုင်ပါ:\n<code>{html.escape(str(e))}</code>", kb.customer_self_menu())
-            return
-        expiry_dt = (datetime.utcnow() + timedelta(days=pkg["duration_days"])).isoformat()
-        db.add_key_record(
-            server_id=server["id"],
-            key_id=str(vpn_key.key_id),
-            name=key_name,
-            data_limit_gb=pkg["data_limit_gb"],
-            expiry_date=expiry_dt,
-        )
-        db.set_key_customer(server["id"], str(vpn_key.key_id), uid)
-        access_url = oc.apply_brand(vpn_key.access_url or "", ss.get_brand())
-        _edit_or_send(
-            bot, call,
-            M.CUSTOMER_KEY_FROM_PKG.format(
-                pkg_name=html.escape(pkg["name"]),
-                expiry=expiry_dt[:10],
-                limit=_fmt_limit(pkg["data_limit_gb"]),
-                access_url=html.escape(access_url or "—"),
-            ),
-            kb.customer_self_menu(),
-        )
-        # Notify admin
-        from config import ADMIN_USER_ID as _ADMIN_ID
-        try:
-            bot.send_message(
-                _ADMIN_ID,
-                M.ADMIN_PKG_KEY_CREATED.format(
-                    user=user_name,
-                    pkg=html.escape(pkg["name"]),
-                    server=html.escape(server["name"]),
-                ),
-                parse_mode="HTML",
-            )
-        except Exception:
-            pass
 
     # ── Server: add (type selector) ────────────────────────────────────────
     elif data == "srv:add":
@@ -870,6 +1040,15 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
             "key_db_id": key_rec["id"] if key_rec else None,
             "key_name": key_rec["name"] if key_rec else key_id,
         }
+        _send(bot, call.message.chat.id, "💱 Payment Currency ရွေးချယ်ပါ:", kb.payment_currency_choice())
+
+    elif data.startswith("pay:currency:"):
+        currency = data.split(":")[2].upper()
+        p = _pending.get(uid)
+        if currency not in ("MMK", "THB") or not p or p.get("flow") != "payment_add":
+            _edit_or_send(bot, call, M.CANCELLED, kb.main_menu())
+            return
+        p["currency"] = currency
         msg = bot.send_message(call.message.chat.id, M.ASK_PAYMENT_AMOUNT, parse_mode="HTML")
         bot.register_next_step_handler(msg, _step_payment_amount, bot)
 
@@ -879,15 +1058,18 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
             _edit_or_send(bot, call, M.NO_ALL_PAYMENTS, kb.main_menu())
             return
         text = M.ALL_PAYMENTS_HEADER
-        grand = 0.0
+        grand = {}
         for row in summary:
+            currency = str(row["currency"] or "MMK").upper()
             text += M.ALL_PAYMENTS_KEY_ROW.format(
                 name=row["key_name"] or "—",
-                total=int(row["total"]),
+                total=f"{int(row['total']):,}",
+                currency=currency,
                 count=row["count"],
             )
-            grand += row["total"]
-        text += M.ALL_PAYMENTS_GRAND.format(grand=int(grand))
+            grand[currency] = grand.get(currency, 0.0) + float(row["total"] or 0)
+        totals_text = " / ".join(f"{int(amount):,} {currency}" for currency, amount in sorted(grand.items()))
+        text += M.ALL_PAYMENTS_GRAND.format(totals=totals_text)
         _edit_or_send(bot, call, text, kb.main_menu())
 
     elif data.startswith("pay:list:"):
@@ -903,7 +1085,7 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
             _edit_or_send(bot, call, M.NO_PAYMENTS, kb.payment_menu(server_id, key_id))
             return
         text = M.PAYMENT_LIST_HEADER.format(name=name)
-        total = 0.0
+        totals = db.get_payment_totals_by_key_id(int(key_rec["id"]))
         for p in payments:
             text += M.PAYMENT_ITEM.format(
                 amount=p["amount"],
@@ -911,9 +1093,10 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
                 date=p["paid_at"][:10] if p["paid_at"] else "—",
                 note=p["note"] or "—",
             )
-            if p["currency"] == "MMK":
-                total += p["amount"]
-        text += M.PAYMENT_TOTAL.format(total=int(total))
+        totals_text = " / ".join(
+            f"{int(amount):,} {currency}" for currency, amount in sorted(totals.items())
+        ) or "0"
+        text += M.PAYMENT_TOTAL.format(totals=totals_text)
         _edit_or_send(bot, call, text, kb.payment_menu(server_id, key_id))
 
     # ── Key: assign customer ───────────────────────────────────────────────
@@ -1441,8 +1624,7 @@ def _step_pkg_name(message: telebot.types.Message, bot: telebot.TeleBot):
         _send(bot, message.chat.id, M.CANCELLED, kb.package_admin_menu())
         return
     p["pkg_name"] = message.text.strip()
-    msg = bot.send_message(message.chat.id, M.ASK_PKG_PRICE, parse_mode="HTML")
-    bot.register_next_step_handler(msg, _step_pkg_price, bot)
+    _send(bot, message.chat.id, "💱 Package Currency ရွေးချယ်ပါ:", kb.package_currency_choice())
 
 
 def _step_pkg_price(message: telebot.types.Message, bot: telebot.TeleBot):
@@ -1493,6 +1675,33 @@ def _step_pkg_data_limit(message: telebot.types.Message, bot: telebot.TeleBot):
     uid = message.from_user.id
     if not _is_admin(uid):
         return
+    p = _pending.get(uid)
+    if not p or p.get("flow") != "pkg_create":
+        _send(bot, message.chat.id, M.MAIN_MENU_TEXT, kb.main_menu())
+        return
+    if not message.text or message.text.startswith("/"):
+        _pending.pop(uid, None)
+        _send(bot, message.chat.id, M.CANCELLED, kb.package_admin_menu())
+        return
+    data_limit_gb = None
+    if message.text.strip() != "-":
+        try:
+            data_limit_gb = float(message.text.strip().replace(",", "."))
+            if data_limit_gb <= 0:
+                raise ValueError()
+        except ValueError:
+            msg = bot.send_message(message.chat.id, M.INVALID_NUMBER, parse_mode="HTML")
+            bot.register_next_step_handler(msg, _step_pkg_data_limit, bot)
+            return
+    p["pkg_data_limit_gb"] = data_limit_gb
+    msg = bot.send_message(message.chat.id, M.ASK_PKG_DEVICE_LIMIT, parse_mode="HTML")
+    bot.register_next_step_handler(msg, _step_pkg_device_limit, bot)
+
+
+def _step_pkg_device_limit(message: telebot.types.Message, bot: telebot.TeleBot):
+    uid = message.from_user.id
+    if not _is_admin(uid):
+        return
     p = _pending.pop(uid, None)
     if not p or p.get("flow") != "pkg_create":
         _send(bot, message.chat.id, M.MAIN_MENU_TEXT, kb.main_menu())
@@ -1500,33 +1709,124 @@ def _step_pkg_data_limit(message: telebot.types.Message, bot: telebot.TeleBot):
     if not message.text or message.text.startswith("/"):
         _send(bot, message.chat.id, M.CANCELLED, kb.package_admin_menu())
         return
-    data_limit_gb = None
-    if message.text.strip() != "-":
-        try:
-            data_limit_gb = float(message.text.strip().replace(",", "."))
-        except ValueError:
-            msg = bot.send_message(message.chat.id, M.INVALID_NUMBER, parse_mode="HTML")
-            p["flow"] = "pkg_create"
-            _pending[uid] = p
-            bot.register_next_step_handler(msg, _step_pkg_data_limit, bot)
-            return
+    try:
+        device_limit = int(message.text.strip())
+        if not 1 <= device_limit <= 10:
+            raise ValueError()
+    except ValueError:
+        p["flow"] = "pkg_create"
+        _pending[uid] = p
+        msg = bot.send_message(message.chat.id, "⚠️ Device အရေအတွက်ကို 1 မှ 10 အတွင်း ထည့်ပါ။", parse_mode="HTML")
+        bot.register_next_step_handler(msg, _step_pkg_device_limit, bot)
+        return
+    data_limit_gb = p.get("pkg_data_limit_gb")
     db.create_package(
         name=p["pkg_name"],
         duration_days=p["pkg_days"],
         price=p["pkg_price"],
         server_id=p["server_id"],
         data_limit_gb=data_limit_gb,
+        currency=p.get("pkg_currency", "MMK"),
+        device_limit=device_limit,
     )
     _send(
         bot, message.chat.id,
         M.PACKAGE_CREATED.format(
             name=html.escape(p["pkg_name"]),
             price=f"{p['pkg_price']:,}",
+            currency=p.get("pkg_currency", "MMK"),
             days=p["pkg_days"],
             limit=_fmt_limit(data_limit_gb),
+            devices=device_limit,
         ),
         kb.package_admin_menu(),
     )
+
+
+def _step_customer_device_name(message: telebot.types.Message, bot: telebot.TeleBot):
+    uid = message.from_user.id
+    p = _pending.pop(uid, None)
+    if not p or p.get("flow") != "customer_device_add":
+        return
+    if not message.text or message.text.startswith("/"):
+        _send(bot, message.chat.id, "❌ Device ထပ်ထည့်ခြင်းကို ပယ်ဖျက်လိုက်ပါပြီ။", kb.customer_self_menu())
+        return
+    device_name = message.text.strip()
+    if not 1 <= len(device_name) <= 40:
+        msg = bot.send_message(message.chat.id, "⚠️ Device အမည်ကို စာလုံး 1 မှ 40 အတွင်း ထည့်ပါ။")
+        _pending[uid] = p
+        bot.register_next_step_handler(msg, _step_customer_device_name, bot)
+        return
+    order_id = int(p["order_id"])
+    order = db.get_purchase_order(order_id)
+    latest = db.get_latest_active_purchase_order(uid)
+    if not order or int(order["customer_tg_id"]) != uid or not latest or int(latest["id"]) != order_id:
+        _send(bot, message.chat.id, "⚠️ Subscription ကို အတည်မပြုနိုင်ပါ။", kb.customer_self_menu())
+        return
+    if db.count_active_customer_devices(order_id, uid) >= max(1, int(order["device_limit"] or 1)):
+        _send(bot, message.chat.id, "⚠️ Device အရေအတွက် ပြည့်နေပါပြီ။", kb.customer_self_menu())
+        return
+    base = db.get_key_record_by_db_id(int(order["key_db_id"]))
+    if not base:
+        _send(bot, message.chat.id, "🚫 Subscription အချက်အလက် မတွေ့ပါ။ Support ကို ဆက်သွယ်ပါ။", kb.customer_self_menu())
+        return
+    try:
+        expiry = datetime.fromisoformat(base["expiry_date"]) if base["expiry_date"] else None
+        if expiry and datetime.utcnow() >= expiry:
+            _send(bot, message.chat.id, "⏰ Subscription သက်တမ်းကုန်သွားပါပြီ။", kb.customer_self_menu())
+            return
+    except ValueError:
+        _send(bot, message.chat.id, "⚠️ Subscription သက်တမ်းကို စစ်ဆေးမရပါ။ Support ကို ဆက်သွယ်ပါ။", kb.customer_self_menu())
+        return
+    server = db.get_server(int(base["server_id"]))
+    if not server:
+        _send(bot, message.chat.id, "❌ VPN Server မတွေ့ပါ။", kb.customer_self_menu())
+        return
+    reservation_id = db.reserve_customer_device(
+        order_id=order_id, customer_tg_id=uid, device_name=device_name,
+        server_id=int(base["server_id"]), device_limit=max(1, int(order["device_limit"] or 1)),
+    )
+    if reservation_id is None:
+        _send(bot, message.chat.id, "⚠️ Device အရေအတွက် ပြည့်နေပါပြီ။", kb.customer_self_menu())
+        return
+    vpn_key = None
+    key_db_id = None
+    try:
+        limit_bytes = int(float(base["data_limit_gb"]) * 1024 ** 3) if base["data_limit_gb"] else None
+        key_name = f"{uid} — {device_name}"
+        vpn_key = oc.create_key(server["api_url"], server["cert_sha256"], key_name, limit_bytes)
+        key_db_id = db.add_key_record(
+            server_id=int(base["server_id"]),
+            key_id=str(vpn_key.key_id),
+            name=key_name,
+            data_limit_gb=base["data_limit_gb"],
+            expiry_date=base["expiry_date"],
+        )
+        db.set_key_customer(int(base["server_id"]), str(vpn_key.key_id), uid)
+        if not db.complete_customer_device_reservation(
+            reservation_id, int(base["server_id"]), str(vpn_key.key_id), key_db_id
+        ):
+            raise RuntimeError("Device slot reservation expired or was cancelled")
+        access_url = oc.apply_brand(vpn_key.access_url or "", ss.get_brand())
+        _send(
+            bot, message.chat.id,
+            f"✅ <b>{html.escape(device_name)}</b> အတွက် VPN Key အသစ်ထုတ်ပေးပြီးပါပြီ။\n"
+            f"📅 သက်တမ်းကုန်ရက်: <b>{html.escape(str(base['expiry_date'] or '—')[:10])}</b>\n"
+            f"💾 Data Limit: <b>{_fmt_limit(base['data_limit_gb'])}</b> (Device တစ်လုံးချင်းစီအလိုက်)\n\n"
+            f"🔗 <code>{html.escape(access_url or '—')}</code>",
+            kb.customer_self_menu(),
+        )
+    except Exception:
+        logger.exception("Device enrollment failed for customer %s order %s", uid, order_id)
+        if vpn_key is not None:
+            try:
+                oc.delete_key(server["api_url"], server["cert_sha256"], str(vpn_key.key_id))
+            except Exception:
+                logger.exception("Could not roll back failed device key creation")
+        if key_db_id is not None and vpn_key is not None:
+            db.delete_key_record_by_vpn_id(int(base["server_id"]), str(vpn_key.key_id))
+        db.cancel_customer_device_reservation(reservation_id)
+        _send(bot, message.chat.id, "❌ Device Key ထုတ်မရသေးပါ။ Support ကို ဆက်သွယ်ပါ။", kb.customer_self_menu())
 
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -1574,16 +1874,21 @@ def _step_payment_note(message: telebot.types.Message, bot: telebot.TeleBot):
         key_db_id=p.get("key_db_id"),
         key_name=p.get("key_name", ""),
         amount=p.get("amount", 0),
+        currency=p.get("currency", "MMK"),
         note=note,
     )
     key_db_id = p.get("key_db_id")
-    key_total = db.get_payment_total_by_key_id(key_db_id) if key_db_id else 0.0
+    key_totals = db.get_payment_totals_by_key_id(key_db_id) if key_db_id else {}
+    totals_text = " / ".join(
+        f"{int(amount):,} {currency}" for currency, amount in sorted(key_totals.items())
+    ) or "0"
     _send(
         bot, message.chat.id,
         M.PAYMENT_ADDED.format(
             amount=int(p.get("amount", 0)),
+            currency=p.get("currency", "MMK"),
             name=p.get("key_name", key_id),
-            total=int(key_total),
+            total=totals_text,
         ),
         kb.payment_menu(server_id, key_id),
     )
@@ -1975,6 +2280,46 @@ def register(bot: telebot.TeleBot):
     bot.message_handler(commands=["start"])(
         lambda msg: handle_start(bot, msg)
     )
+    bot.message_handler(content_types=["photo"])(
+        lambda msg: handle_payment_receipt(bot, msg)
+    )
     bot.callback_query_handler(func=lambda c: True)(
         lambda call: handle_callback(bot, call)
     )
+
+
+def handle_payment_receipt(bot: telebot.TeleBot, message: telebot.types.Message):
+    uid = message.from_user.id
+    if _is_admin(uid):
+        return
+    order = db.get_open_purchase_order(uid)
+    if not order or order["status"] != "awaiting_receipt":
+        return
+    if not message.photo:
+        return
+    file_id = message.photo[-1].file_id
+    if not db.attach_purchase_receipt(int(order["id"]), uid, file_id):
+        _send(bot, message.chat.id, "⚠️ ဒီ Order အတွက် Receipt ကို လက်ခံမရပါ။ Package ကို ပြန်ရွေးပါ။", kb.customer_self_menu())
+        return
+    db.upsert_customer(uid, message.from_user.full_name, message.from_user.username)
+    caption = (
+        f"🧾 <b>Payment Review — Order #{order['id']}</b>\n"
+        f"👤 Customer: {html.escape(message.from_user.full_name or str(uid))} "
+        f"(@{html.escape(message.from_user.username or '—')})\n"
+        f"📦 Package: <b>{html.escape(order['package_name'])}</b>\n"
+        f"💰 Amount: <b>{int(order['amount']):,} {order['currency']}</b>\n"
+        f"🆔 Telegram ID: <code>{uid}</code>"
+    )
+    admin_ids = {ADMIN_USER_ID}
+    admin_ids.update(int(a["user_id"]) for a in db.get_admins())
+    for admin_id in admin_ids:
+        if not admin_id:
+            continue
+        try:
+            bot.send_photo(
+                admin_id, file_id, caption=caption, parse_mode="HTML",
+                reply_markup=kb.payment_review_keyboard(int(order["id"])),
+            )
+        except Exception:
+            logger.exception("Could not forward payment receipt for order %s to admin %s", order["id"], admin_id)
+    _send(bot, message.chat.id, M.PAYMENT_RECEIPT_SENT, kb.customer_self_menu())

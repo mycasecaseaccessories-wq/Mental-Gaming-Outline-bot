@@ -102,37 +102,31 @@ def _check_keys():
 
                 # Expired
                 if now >= expiry_dt:
-                    auto_renew_days = row["auto_renew_days"] or 0
-                    if auto_renew_days > 0:
-                        new_expiry = (expiry_dt + timedelta(days=auto_renew_days)).isoformat()
-                        db.set_key_expiry(server_id, key_id, new_expiry)
+                    # Manual-payment mode: never extend an expired subscription automatically.
+                    # Extending here would grant unpaid service because no merchant API/payment
+                    # confirmation is available. Keep auto_renew_days as legacy metadata only.
+                    ok = oc.delete_key(api_url, cert_sha256, key_id)
+                    if ok:
+                        db.delete_key_record_by_vpn_id(server_id, key_id)
                         _log_action(
-                            "renewed",
+                            "expired_deleted",
                             M.DIGEST_ITEM.format(
                                 name=name,
                                 server=server_name,
-                                extra=f" → +{auto_renew_days} ရက် ({new_expiry[:10]})",
+                                extra=f" (expired {expiry_dt.strftime('%Y-%m-%d')})",
                             ),
                         )
-                        logger.info(f"Auto-renewed key {key_id} on server {server_id} by {auto_renew_days}d")
-                    else:
-                        ok = oc.delete_key(api_url, cert_sha256, key_id)
-                        if ok:
-                            db.delete_key_record_by_vpn_id(server_id, key_id)
-                            _log_action(
-                                "expired_deleted",
-                                M.DIGEST_ITEM.format(
-                                    name=name,
-                                    server=server_name,
-                                    extra=f" (expired {expiry_dt.strftime('%Y-%m-%d')})",
-                                ),
+                        if cust_id:
+                            _notify_customer(
+                                cust_id,
+                                M.CUSTOMER_KEY_EXPIRED.format(name=name),
                             )
-                            if cust_id:
-                                _notify_customer(
-                                    cust_id,
-                                    M.CUSTOMER_KEY_EXPIRED.format(name=name),
-                                )
-                            logger.info(f"Deleted expired key {key_id} on server {server_id}")
+                        logger.info(f"Deleted expired key {key_id} on server {server_id}")
+                    else:
+                        logger.error(
+                            "Could not delete expired key %s on server %s; will retry next check",
+                            key_id, server_id,
+                        )
                     continue  # skip data limit check for this key
 
         # ── Data limit check ──────────────────────────────────────────────────

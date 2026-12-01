@@ -775,6 +775,14 @@ def mark_customer_device_revoked(device_id: int):
         )
 
 
+def delete_customer_device_by_key(server_id: int, key_id: str):
+    with get_conn() as conn:
+        conn.execute(
+            "DELETE FROM customer_devices WHERE server_id=? AND key_id=?",
+            (server_id, key_id),
+        )
+
+
 # ── Customers ──────────────────────────────────────────────────────────────
 
 def upsert_customer(tg_user_id: int, name: str | None, username: str | None):

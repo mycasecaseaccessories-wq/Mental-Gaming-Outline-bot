@@ -215,9 +215,28 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
         active_count = db.count_active_customer_devices(int(order["id"]), uid)
         limit = max(1, int(order["device_limit"] or 1))
         lines = [f"📱 <b>သင့် Device များ</b> — {active_count}/{limit}", ""]
+        server_keys_cache = {}
         for d in devices:
             status = "🟢 Active" if d["status"] == "active" else "⚪ Revoked"
             lines.append(f"• {html.escape(d['device_name'])} — {status}")
+            if d["status"] == "active":
+                access_url = ""
+                server_id = int(d["server_id"])
+                if server_id not in server_keys_cache:
+                    server = db.get_server(server_id)
+                    try:
+                        server_keys_cache[server_id] = (
+                            oc.list_keys(server["api_url"], server["cert_sha256"]) if server else []
+                        )
+                    except Exception:
+                        logger.exception("Could not refresh device keys for customer %s", uid)
+                        server_keys_cache[server_id] = []
+                for remote_key in server_keys_cache[server_id]:
+                    if str(remote_key.key_id) == str(d["key_id"]):
+                        access_url = oc.apply_brand(remote_key.access_url or "", ss.get_brand())
+                        break
+                if access_url:
+                    lines.append(f"  🔗 <code>{html.escape(access_url)}</code>")
         if not devices:
             lines.append("Device မရှိသေးပါ။")
         lines.extend(["", "Device တစ်လုံးစီအတွက် VPN Key သီးသန့်ထုတ်ပေးပါမည်။"])

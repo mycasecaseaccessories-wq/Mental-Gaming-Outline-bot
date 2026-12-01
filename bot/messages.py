@@ -87,7 +87,7 @@ MY: dict[str, str] = {
     "PAYMENT_ORDER_CREATED": "🧾 <b>Order #{order_id} ဖန်တီးပြီးပါပြီ</b>\nPackage: <b>{package_name}</b>\nပေးချေရန်: <b>{amount} {currency}</b>\n\n{instructions}\n\nငွေလွှဲပြီးပါက ငွေလွှဲအထောက်အထား Screenshot ကို ဒီ Chat ထဲ Photo အဖြစ် ပို့ပေးပါ။ Admin အတည်ပြုပြီးမှ VPN Key ထုတ်ပေးပါမည်။",
     "PAYMENT_RECEIPT_SENT": "✅ ငွေပေးချေမှုအထောက်အထား လက်ခံရရှိပါပြီ။ Admin စစ်ဆေးနေပါသည်။ အတည်ပြုချက်မရမချင်း Key မထုတ်ပေးသေးပါ။",
     "PAYMENT_ORDER_REJECTED": "❌ Order #{order_id} ၏ Payment ကို Admin က ပယ်ချထားပါသည်။ အသေးစိတ်အတွက် Support ကို ဆက်သွယ်ပါ။",
-    "PAYMENT_KEY_READY": "✅ <b>Payment အတည်ပြုပြီးပါပြီ — VPN Key ရပါပြီ!</b>\nPackage: <b>{package_name}</b>\nသက်တမ်းကုန်ရက်: <b>{expiry}</b>\nData Limit: <b>{limit}</b> (Device တစ်လုံးချင်းစီအလိုက်)\nDevice Limit: <b>{devices}</b> လုံး\n\n🔗 <code>{access_url}</code>\n\n📱 Device အသစ်ထည့်ရန် သို့မဟုတ် ဖယ်ရှားရန် Manage Devices ကိုနှိပ်ပါ။"
+    "PAYMENT_KEY_READY": "✅ <b>Payment အတည်ပြုပြီးပါပြီ — VPN Key ရပါပြီ!</b>\nPackage: <b>{package_name}</b>\nသက်တမ်းကုန်ရက်: <b>{expiry}</b>\nData Limit: <b>{limit}</b> (Device တစ်လုံးချင်းစီအလိုက်)\nDevice Limit: <b>{devices}</b> လုံး\n\n🔗 <code>{access_url}</code>\n\n📱 Device အသစ်ထည့်ရန် သို့မဟုတ် ဖယ်ရှားရန် Manage Devices ကိုနှိပ်ပါ။",
     "CUSTOMER_PKG_NO_SERVER": "❌ Package ၏ Server မတွေ့ပါ။ Admin ကို ဆက်သွယ်ပါ။",
     "CUSTOMER_KEY_FROM_PKG": (
         "✅ <b>VPN Key ရပြီ!</b>\n\n"

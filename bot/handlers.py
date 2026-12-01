@@ -1761,6 +1761,13 @@ def _step_customer_device_name(message: telebot.types.Message, bot: telebot.Tele
     if not server:
         _send(bot, message.chat.id, "❌ VPN Server မတွေ့ပါ။", kb.customer_self_menu())
         return
+    reservation_id = db.reserve_customer_device(
+        order_id=order_id, customer_tg_id=uid, device_name=device_name,
+        server_id=int(base["server_id"]), device_limit=max(1, int(order["device_limit"] or 1)),
+    )
+    if reservation_id is None:
+        _send(bot, message.chat.id, "⚠️ Device အရေအတွက် ပြည့်နေပါပြီ။", kb.customer_self_menu())
+        return
     vpn_key = None
     key_db_id = None
     try:
@@ -1775,10 +1782,10 @@ def _step_customer_device_name(message: telebot.types.Message, bot: telebot.Tele
             expiry_date=base["expiry_date"],
         )
         db.set_key_customer(int(base["server_id"]), str(vpn_key.key_id), uid)
-        db.add_customer_device(
-            order_id=order_id, customer_tg_id=uid, device_name=device_name,
-            server_id=int(base["server_id"]), key_id=str(vpn_key.key_id), key_db_id=key_db_id,
-        )
+        if not db.complete_customer_device_reservation(
+            reservation_id, int(base["server_id"]), str(vpn_key.key_id), key_db_id
+        ):
+            raise RuntimeError("Device slot reservation expired or was cancelled")
         access_url = oc.apply_brand(vpn_key.access_url or "", ss.get_brand())
         _send(
             bot, message.chat.id,
@@ -1797,6 +1804,7 @@ def _step_customer_device_name(message: telebot.types.Message, bot: telebot.Tele
                 logger.exception("Could not roll back failed device key creation")
         if key_db_id is not None and vpn_key is not None:
             db.delete_key_record_by_vpn_id(int(base["server_id"]), str(vpn_key.key_id))
+        db.cancel_customer_device_reservation(reservation_id)
         _send(bot, message.chat.id, "❌ Device Key ထုတ်မရသေးပါ။ Support ကို ဆက်သွယ်ပါ။", kb.customer_self_menu())
 
 

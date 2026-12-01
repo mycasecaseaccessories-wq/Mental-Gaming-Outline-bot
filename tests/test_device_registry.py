@@ -65,6 +65,16 @@ class PurchaseOrderDatabaseTests(unittest.TestCase):
         db.mark_customer_device_revoked(int(devices[0]["id"]))
         self.assertEqual(db.count_active_customer_devices(order_id, 54321), 1)
 
+        reservation = db.reserve_customer_device(order_id, 54321, "Tablet", self.server_id, 3)
+        self.assertIsNotNone(reservation)
+        # A pending reservation consumes the last slot immediately.
+        self.assertIsNone(db.reserve_customer_device(order_id, 54321, "Extra Phone", self.server_id, 3))
+        self.assertTrue(db.complete_customer_device_reservation(
+            reservation, self.server_id, "outline-key-3", 999
+        ))
+        self.assertEqual(db.count_active_customer_devices(order_id, 54321), 3)
+        self.assertIsNone(db.reserve_customer_device(order_id, 54321, "Fourth", self.server_id, 3))
+
 
 if __name__ == "__main__":
     unittest.main()

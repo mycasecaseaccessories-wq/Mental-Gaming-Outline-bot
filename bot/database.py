@@ -234,6 +234,16 @@ def _migrate():
             )
         """)
 
+        # Backfill the original key as Device 1 for existing approved purchases.
+        conn.execute("""
+            INSERT OR IGNORE INTO customer_devices
+                (order_id, customer_tg_id, device_name, server_id, key_id, key_db_id)
+            SELECT po.id, po.customer_tg_id, 'Device 1', k.server_id, k.key_id, k.id
+            FROM purchase_orders po
+            JOIN keys k ON k.id = po.key_db_id
+            WHERE po.status='approved'
+        """)
+
         # packages table migration (new table — safe to run on existing DBs)
         conn.execute("""
             CREATE TABLE IF NOT EXISTS packages (

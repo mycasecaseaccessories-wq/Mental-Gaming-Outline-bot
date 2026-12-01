@@ -739,6 +739,55 @@ def add_customer_device(order_id: int, customer_tg_id: int, device_name: str,
         return int(cur.lastrowid)
 
 
+def reserve_customer_device(order_id: int, customer_tg_id: int, device_name: str,
+                            server_id: int, device_limit: int) -> int | None:
+    """Atomically reserve a device slot before creating a remote Outline key."""
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(
+            """DELETE FROM customer_devices
+               WHERE order_id=? AND customer_tg_id=? AND status='pending'
+                 AND created_at < datetime('now', '-10 minutes')""",
+            (order_id, customer_tg_id),
+        )
+        row = conn.execute(
+            """SELECT COUNT(*) AS n FROM customer_devices
+               WHERE order_id=? AND customer_tg_id=?
+                 AND (status='active' OR (status='pending' AND created_at >= datetime('now', '-10 minutes')))""",
+            (order_id, customer_tg_id),
+        ).fetchone()
+        if int(row["n"]) >= max(1, int(device_limit)):
+            return None
+        token = "pending:" + secrets.token_hex(16)
+        cur = conn.execute(
+            """INSERT INTO customer_devices
+               (order_id, customer_tg_id, device_name, server_id, key_id, key_db_id, status)
+               VALUES (?, ?, ?, ?, ?, 0, 'pending')""",
+            (order_id, customer_tg_id, device_name.strip(), server_id, token),
+        )
+        return int(cur.lastrowid)
+
+
+def complete_customer_device_reservation(device_id: int, server_id: int,
+                                         key_id: str, key_db_id: int) -> bool:
+    with get_conn() as conn:
+        cur = conn.execute(
+            """UPDATE customer_devices
+               SET server_id=?, key_id=?, key_db_id=?, status='active'
+               WHERE id=? AND status='pending'""",
+            (server_id, key_id, key_db_id, device_id),
+        )
+        return cur.rowcount == 1
+
+
+def cancel_customer_device_reservation(device_id: int):
+    with get_conn() as conn:
+        conn.execute(
+            "DELETE FROM customer_devices WHERE id=? AND status='pending'",
+            (device_id,),
+        )
+
+
 def get_customer_devices(order_id: int, customer_tg_id: int):
     with get_conn() as conn:
         return conn.execute(

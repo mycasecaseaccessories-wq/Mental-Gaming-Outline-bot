@@ -366,6 +366,7 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
             if vpn_key is not None and server:
                 oc.delete_key(server["api_url"], server["cert_sha256"], str(vpn_key.key_id))
             if key_db_id is not None and server and vpn_key is not None:
+                db.delete_customer_device_by_key(server["id"], str(vpn_key.key_id))
                 db.delete_key_record_by_vpn_id(server["id"], str(vpn_key.key_id))
             db.reset_purchase_order(order_id)
             logger.exception("Payment approval failed for order %s", order_id)

@@ -405,7 +405,7 @@ def get_key_by_customer(tg_user_id: int):
             """SELECT k.*, s.name AS server_name
                FROM keys k JOIN servers s ON k.server_id = s.id
                WHERE k.customer_tg_id = ?
-               ORDER BY k.id""",
+               ORDER BY k.is_disabled ASC, k.id""",
             (tg_user_id,),
         ).fetchall()
 

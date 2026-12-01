@@ -118,6 +118,7 @@ def init_db():
             package_name    TEXT NOT NULL,
             amount          INTEGER NOT NULL,
             currency        TEXT NOT NULL,
+            device_limit    INTEGER NOT NULL DEFAULT 1,
             status          TEXT NOT NULL DEFAULT 'awaiting_receipt',
             receipt_file_id TEXT,
             payment_method  TEXT,
@@ -125,6 +126,21 @@ def init_db():
             reviewed_by     INTEGER,
             reviewed_at     TEXT,
             created_at      TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS customer_devices (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id        INTEGER NOT NULL,
+            customer_tg_id  INTEGER NOT NULL,
+            device_name     TEXT NOT NULL,
+            server_id       INTEGER NOT NULL,
+            key_id          TEXT NOT NULL,
+            key_db_id       INTEGER NOT NULL,
+            status          TEXT NOT NULL DEFAULT 'active',
+            created_at      TEXT DEFAULT (datetime('now')),
+            revoked_at      TEXT,
+            UNIQUE(server_id, key_id),
+            FOREIGN KEY(order_id) REFERENCES purchase_orders(id) ON DELETE CASCADE
         );
         """)
     _migrate()
@@ -194,6 +210,30 @@ def _migrate():
             ON purchase_orders(customer_tg_id)
             WHERE status IN ('awaiting_receipt','under_review','processing')
         """)
+        # Package-level device cap; legacy packages safely default to one device.
+        existing_pkg_cols = {r[1] for r in conn.execute("PRAGMA table_info(packages)")}
+        if "device_limit" not in existing_pkg_cols:
+            conn.execute("ALTER TABLE packages ADD COLUMN device_limit INTEGER NOT NULL DEFAULT 1")
+        existing_order_cols = {r[1] for r in conn.execute("PRAGMA table_info(purchase_orders)")}
+        if "device_limit" not in existing_order_cols:
+            conn.execute("ALTER TABLE purchase_orders ADD COLUMN device_limit INTEGER NOT NULL DEFAULT 1")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS customer_devices (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                order_id INTEGER NOT NULL,
+                customer_tg_id INTEGER NOT NULL,
+                device_name TEXT NOT NULL,
+                server_id INTEGER NOT NULL,
+                key_id TEXT NOT NULL,
+                key_db_id INTEGER NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active',
+                created_at TEXT DEFAULT (datetime('now')),
+                revoked_at TEXT,
+                UNIQUE(server_id, key_id),
+                FOREIGN KEY(order_id) REFERENCES purchase_orders(id) ON DELETE CASCADE
+            )
+        """)
+
         # packages table migration (new table — safe to run on existing DBs)
         conn.execute("""
             CREATE TABLE IF NOT EXISTS packages (
@@ -530,10 +570,11 @@ def create_purchase_order(customer_tg_id: int, customer_name: str, package) -> i
         try:
             cur = conn.execute(
                 """INSERT INTO purchase_orders
-                   (customer_tg_id, customer_name, package_id, package_name, amount, currency, status)
-                   VALUES (?, ?, ?, ?, ?, ?, 'awaiting_receipt')""",
+                   (customer_tg_id, customer_name, package_id, package_name, amount, currency, device_limit, status)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, 'awaiting_receipt')""",
                 (customer_tg_id, customer_name, package["id"], package["name"],
-                 int(package["price"]), str(package["currency"] or "MMK").upper()),
+                 int(package["price"]), str(package["currency"] or "MMK").upper(),
+                 max(1, int(package["device_limit"] or 1)),
             )
             return int(cur.lastrowid)
         except sqlite3.IntegrityError:
@@ -620,12 +661,13 @@ def create_package(
     server_id: int,
     data_limit_gb=None,
     currency: str = "MMK",
+    device_limit: int = 1,
 ) -> int:
     with get_conn() as conn:
         cur = conn.execute(
-            """INSERT INTO packages (name, duration_days, data_limit_gb, price, currency, server_id)
-               VALUES (?, ?, ?, ?, ?, ?)""",
-            (name, duration_days, data_limit_gb, price, currency.upper(), server_id),
+            """INSERT INTO packages (name, duration_days, data_limit_gb, price, currency, server_id, device_limit)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (name, duration_days, data_limit_gb, price, currency.upper(), server_id, max(1, int(device_limit))),
         )
         return cur.lastrowid
 
@@ -666,6 +708,70 @@ def set_key_customer(server_id: int, key_id: str, tg_user_id: int):
         conn.execute(
             "UPDATE keys SET customer_tg_id=? WHERE server_id=? AND key_id=?",
             (tg_user_id, server_id, key_id),
+        )
+
+
+
+def get_key_record_by_db_id(key_db_id: int):
+    with get_conn() as conn:
+        return conn.execute("SELECT * FROM keys WHERE id=?", (key_db_id,)).fetchone()
+
+
+def add_customer_device(order_id: int, customer_tg_id: int, device_name: str,
+                        server_id: int, key_id: str, key_db_id: int) -> int:
+    with get_conn() as conn:
+        cur = conn.execute(
+            """INSERT INTO customer_devices
+               (order_id, customer_tg_id, device_name, server_id, key_id, key_db_id)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (order_id, customer_tg_id, device_name.strip(), server_id, key_id, key_db_id),
+        )
+        return int(cur.lastrowid)
+
+
+def get_customer_devices(order_id: int, customer_tg_id: int):
+    with get_conn() as conn:
+        return conn.execute(
+            """SELECT * FROM customer_devices
+               WHERE order_id=? AND customer_tg_id=? ORDER BY id""",
+            (order_id, customer_tg_id),
+        ).fetchall()
+
+
+def count_active_customer_devices(order_id: int, customer_tg_id: int) -> int:
+    with get_conn() as conn:
+        row = conn.execute(
+            """SELECT COUNT(*) AS n FROM customer_devices
+               WHERE order_id=? AND customer_tg_id=? AND status='active'""",
+            (order_id, customer_tg_id),
+        ).fetchone()
+        return int(row["n"])
+
+
+def get_latest_active_purchase_order(customer_tg_id: int):
+    with get_conn() as conn:
+        return conn.execute(
+            """SELECT * FROM purchase_orders
+               WHERE customer_tg_id=? AND status='approved'
+               ORDER BY id DESC LIMIT 1""",
+            (customer_tg_id,),
+        ).fetchone()
+
+
+def get_customer_device(device_id: int, customer_tg_id: int):
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT * FROM customer_devices WHERE id=? AND customer_tg_id=?",
+            (device_id, customer_tg_id),
+        ).fetchone()
+
+
+def mark_customer_device_revoked(device_id: int):
+    with get_conn() as conn:
+        conn.execute(
+            """UPDATE customer_devices SET status='revoked', revoked_at=datetime('now')
+               WHERE id=? AND status='active'""",
+            (device_id,),
         )
 
 

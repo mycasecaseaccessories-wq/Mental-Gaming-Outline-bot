@@ -684,6 +684,7 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
                     price=f"{p['price']:,}",
                     days=p["duration_days"],
                     limit=_fmt_limit(p["data_limit_gb"]),
+                    devices=int(p["device_limit"] or 1),
                     server=servers.get(p["server_id"], "—"),
                 )
             _edit_or_send(bot, call, M.PACKAGE_DELETED + "\n\n" + text, kb.package_list_keyboard(packages))

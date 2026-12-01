@@ -550,8 +550,8 @@ EN: dict[str, str] = {
     "ASK_PKG_DATA_LIMIT":   "💾 Enter data limit (GB) — send <code>-</code> to skip:\n\n(e.g. <code>50</code> / <code>100</code>)",
     "PACKAGE_CREATED":      "✅ Package <b>{name}</b> created\n💰 {price} {currency} | 📅 {days} days | 💾 {limit}",
     "PACKAGE_LIST_HEADER":  "📦 <b>Package List</b>\n\n",
-    "PACKAGE_ITEM_ON":      "🟢 <b>{name}</b>\n   💰 {price} | 📅 {days} days | 💾 {limit}\n   🖥️ {server}\n",
-    "PACKAGE_ITEM_OFF":     "🔴 <b>{name}</b> <i>(disabled)</i>\n   💰 {price} | 📅 {days} days | 💾 {limit}\n   🖥️ {server}\n",
+    "PACKAGE_ITEM_ON":      "🟢 <b>{name}</b>\n   💰 {price} | 📅 {days} days | 💾 {limit} | 📱 {devices} devices\n   🖥️ {server}\n",
+    "PACKAGE_ITEM_OFF":     "🔴 <b>{name}</b> <i>(disabled)</i>\n   💰 {price} | 📅 {days} days | 💾 {limit} | 📱 {devices} devices\n   🖥️ {server}\n",
     "NO_PACKAGES_ADMIN":    "📭 No packages yet. Press ➕ to create one.",
     "PACKAGE_TOGGLED_ON":   "✅ Package enabled — customers can see it",
     "PACKAGE_TOGGLED_OFF":  "✅ Package disabled — hidden from customers",
@@ -567,7 +567,7 @@ EN: dict[str, str] = {
     "PAYMENT_ORDER_CREATED": "🧾 <b>Order #{order_id} created</b>\nPackage: <b>{package_name}</b>\nAmount: <b>{amount} {currency}</b>\n\n{instructions}\n\nAfter payment, send a screenshot of the receipt as a photo in this chat. The VPN key is issued only after admin approval.",
     "PAYMENT_RECEIPT_SENT": "✅ Payment proof received. An admin is reviewing it. Your key will be issued after approval.",
     "PAYMENT_ORDER_REJECTED": "❌ Payment for order #{order_id} was rejected. Please contact support.",
-    "PAYMENT_KEY_READY": "✅ <b>Payment approved — your VPN key is ready!</b>\nPackage: <b>{package_name}</b>\nExpiry: <b>{expiry}</b>\nData limit: <b>{limit}</b>\n\n🔗 <code>{access_url}</code>",
+    "PAYMENT_KEY_READY": "✅ <b>Payment approved — your VPN key is ready!</b>\nPackage: <b>{package_name}</b>\nExpiry: <b>{expiry}</b>\nData limit: <b>{limit}</b> per device\nDevice limit: <b>{devices}</b>\n\n🔗 <code>{access_url}</code>\n\nUse Manage Devices to add or revoke a device key.",
     "CUSTOMER_PKG_NO_SERVER": "❌ Server not found for this package. Please contact the admin.",
     "CUSTOMER_KEY_FROM_PKG": (
         "✅ <b>VPN Key Ready!</b>\n\n"

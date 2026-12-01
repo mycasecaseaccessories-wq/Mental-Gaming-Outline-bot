@@ -272,9 +272,24 @@ def broadcast_confirm() -> types.InlineKeyboardMarkup:
 def customer_self_menu() -> types.InlineKeyboardMarkup:
     kb = types.InlineKeyboardMarkup(row_width=1)
     kb.add(
+        types.InlineKeyboardButton("📱 Manage Devices", callback_data="cust:devices"),
         types.InlineKeyboardButton(M.BTN_CUSTOMER_PACKAGES, callback_data="cust:packages"),
-        types.InlineKeyboardButton(M.BTN_REFRESH,           callback_data="cust:my_key"),
+        types.InlineKeyboardButton(M.BTN_REFRESH, callback_data="cust:my_key"),
     )
+    return kb
+
+
+def customer_devices_keyboard(devices, order_id: int, can_add: bool) -> types.InlineKeyboardMarkup:
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    for device in devices:
+        if device["status"] == "active":
+            kb.add(types.InlineKeyboardButton(
+                f"🗑️ Remove {device['device_name'][:24]}",
+                callback_data=f"cust:device_remove:{device['id']}",
+            ))
+    if can_add:
+        kb.add(types.InlineKeyboardButton("➕ Add Device", callback_data=f"cust:device_add:{order_id}"))
+    kb.add(types.InlineKeyboardButton(M.BACK, callback_data="cust:my_key"))
     return kb
 
 

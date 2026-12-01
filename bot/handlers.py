@@ -256,7 +256,7 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
         try:
             if not server or not oc.delete_key(server["api_url"], server["cert_sha256"], str(device["key_id"])):
                 raise RuntimeError("Outline key revocation failed")
-            db.delete_key_record_by_vpn_id(int(device["server_id"]), str(device["key_id"]))
+            db.set_key_disabled(int(device["server_id"]), str(device["key_id"]), True)
             db.mark_customer_device_revoked(device_id)
             _edit_or_send(bot, call, "✅ Device ကို VPN အသုံးပြုခွင့်မှ ဖယ်ရှားလိုက်ပါပြီ။", kb.customer_self_menu())
         except Exception:
@@ -1746,8 +1746,8 @@ def _step_customer_device_name(message: telebot.types.Message, bot: telebot.Tele
         _send(bot, message.chat.id, "⚠️ Device အရေအတွက် ပြည့်နေပါပြီ။", kb.customer_self_menu())
         return
     base = db.get_key_record_by_db_id(int(order["key_db_id"]))
-    if not base or base["is_disabled"]:
-        _send(bot, message.chat.id, "🚫 မူလ VPN Subscription ကို ပိတ်ထားပါသည်။", kb.customer_self_menu())
+    if not base:
+        _send(bot, message.chat.id, "🚫 Subscription အချက်အလက် မတွေ့ပါ။ Support ကို ဆက်သွယ်ပါ။", kb.customer_self_menu())
         return
     try:
         expiry = datetime.fromisoformat(base["expiry_date"]) if base["expiry_date"] else None

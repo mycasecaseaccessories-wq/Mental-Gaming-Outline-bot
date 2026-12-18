@@ -10,6 +10,7 @@
 **/.venv
 **/venv
 data
+backups
 bot/data
 *.db
 *.sqlite*

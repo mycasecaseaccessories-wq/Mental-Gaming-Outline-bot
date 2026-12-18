@@ -12,7 +12,6 @@ import messages as M
 import outline_client as oc
 import settings_store as ss
 import payment_store as ps
-import payment_store as ps
 import ssh_client as sc
 from config import SHARE_BASE_URL
 
@@ -221,43 +220,6 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
         customer=db.get_customer(order["tg_user_id"])
         customer_name=html.escape((customer["name"] if customer else None) or str(order["tg_user_id"]))
         key_name=f"{customer_name} — {order['package_name']}"
-        limit=int(order["data_limit_gb"]*1024**3) if order["data_limit_gb"] else None
-        try:
-            vpn=oc.create_key(server["api_url"],server["cert_sha256"],key_name,limit)
-            expiry=(datetime.utcnow()+timedelta(days=order["duration_days"])).isoformat()
-            kid=db.add_key_record(server["id"],str(vpn.key_id),key_name,order["data_limit_gb"],expiry)
-            db.set_key_customer(server["id"],str(vpn.key_id),order["tg_user_id"])
-            db.add_payment(kid,key_name,order["amount"],order["currency"],f"Order #{oid} | {order['method']} | approved by {uid}")
-            ps.attach_key(oid,kid)
-            url=oc.apply_brand(vpn.access_url or "",ss.get_brand())
-            bot.send_message(order["tg_user_id"],M.PAYMENT_KEY_DELIVERED.format(order_id=oid,
-                package=html.escape(order["package_name"]),expiry=expiry[:10],limit=_fmt_limit(order["data_limit_gb"]),
-                access_url=html.escape(url or "—")),parse_mode="HTML")
-            _edit_or_send(bot,call,M.PAYMENT_APPROVED_ADMIN.format(order_id=oid,key=html.escape(key_name)),kb.main_menu())
-        except Exception as exc:
-            logger.exception("Key provisioning failed for approved order %s",oid); ps.mark_provision_failed(oid)
-            _edit_or_send(bot,call,M.PAYMENT_PROVISION_FAILED.format(order_id=oid),kb.main_menu())
-            try: bot.send_message(_get_admin_id(),f"Order #{oid}: payment approved but key provisioning failed: {html.escape(str(exc))}")
-            except Exception: pass
-        return
-
-    if data.startswith("payorder:approve:") or data.startswith("payorder:reject:"):
-        action,oid=data.split(":")[1],int(data.split(":")[2]); order=ps.get_order(oid)
-        if not order or order["status"]!="pending_review":
-            _edit_or_send(bot,call,M.PAYMENT_ALREADY_REVIEWED,kb.main_menu()); return
-        if action=="reject":
-            ps.review_order(oid,"rejected",uid)
-            try: bot.send_message(order["tg_user_id"],M.PAYMENT_REJECTED.format(order_id=oid))
-            except Exception: pass
-            _edit_or_send(bot,call,M.PAYMENT_REJECTED_ADMIN.format(order_id=oid),kb.main_menu()); return
-        if not ps.review_order(oid,"approved",uid):
-            _edit_or_send(bot,call,M.PAYMENT_ALREADY_REVIEWED,kb.main_menu()); return
-        server=db.get_server(order["server_id"])
-        if not server:
-            ps.mark_provision_failed(oid); _edit_or_send(bot,call,M.PAYMENT_PROVISION_FAILED.format(order_id=oid),kb.main_menu()); return
-        cust=db.get_customer(order["tg_user_id"])
-        name=html.escape((cust["name"] if cust else None) or str(order["tg_user_id"]))
-        key_name=f"{name} — {order['package_name']}"
         limit=int(order["data_limit_gb"]*1024**3) if order["data_limit_gb"] else None
         try:
             vpn=oc.create_key(server["api_url"],server["cert_sha256"],key_name,limit)
@@ -2042,25 +2004,6 @@ def handle_customer_payment_proof(bot: telebot.TeleBot, message: telebot.types.M
 
 
 
-def handle_customer_payment_proof(bot: telebot.TeleBot, message: telebot.types.Message):
-    uid=message.from_user.id
-    if _is_admin(uid): return
-    order=ps.get_waiting_order(uid)
-    if not order: return
-    photo=message.photo[-1].file_id if message.photo else None
-    proof=(message.caption or "").strip() if photo else (message.text or "").strip()
-    if not ps.submit_receipt(order["id"],photo,proof):
-        _send(bot,message.chat.id,M.PAYMENT_PROOF_REQUIRED); return
-    u=message.from_user
-    notice=M.PAYMENT_REVIEW_NOTICE.format(order_id=order["id"],name=html.escape(u.full_name or str(uid)),
-        user_id=uid,method=html.escape(order["method"]),amount=f"{int(order['amount']):,}",
-        currency=html.escape(order["currency"]),proof=html.escape(proof[:500] or "Photo receipt attached"))
-    try:
-        if photo: bot.send_photo(_get_admin_id(),photo,caption=notice,parse_mode="HTML",reply_markup=kb.payment_review(order["id"]))
-        else: bot.send_message(_get_admin_id(),notice,parse_mode="HTML",reply_markup=kb.payment_review(order["id"]))
-    except Exception: logger.exception("Payment admin notification failed for order %s",order["id"])
-    _send(bot,message.chat.id,M.PAYMENT_SUBMITTED.format(order_id=order["id"]))
-
 def register(bot: telebot.TeleBot):
     bot.message_handler(commands=["start"])(
         lambda msg: handle_start(bot, msg)
@@ -2068,5 +2011,4 @@ def register(bot: telebot.TeleBot):
     bot.callback_query_handler(func=lambda c: True)(
         lambda call: handle_callback(bot, call)
     )
-    bot.message_handler(content_types=["photo","text"],func=lambda msg: not _is_admin(msg.from_user.id) and ps.get_waiting_order(msg.from_user.id) is not None)(lambda msg: handle_customer_payment_proof(bot,msg))
     bot.message_handler(content_types=["photo","text"],func=lambda msg: not _is_admin(msg.from_user.id) and ps.get_waiting_order(msg.from_user.id) is not None)(lambda msg: handle_customer_payment_proof(bot,msg))

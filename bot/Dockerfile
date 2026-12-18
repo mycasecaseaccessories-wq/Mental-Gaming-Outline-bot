@@ -13,6 +13,7 @@ COPY bot/requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r /app/requirements.txt
 
 COPY --chown=app:app bot/ /app/bot/
+COPY --chown=app:app scripts/ /app/scripts/
 WORKDIR /app/bot
 RUN mkdir -p /app/bot/data && chown -R app:app /app/bot
 USER app

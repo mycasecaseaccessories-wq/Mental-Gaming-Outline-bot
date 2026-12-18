@@ -96,18 +96,22 @@ migration is confirmed backward-compatible.
 - Confirm the database survives container recreation.
 - Confirm backups can be restored.
 
-## Customer payments
+## Customer payments and admin account management
 
-Customers can select KBZPay, WavePay, AYA Pay, or Manual Payment, then submit a
-receipt photo or transaction reference in Telegram. The primary admin reviews
-the evidence; only an approved order triggers VPN key creation. This is manual
-receipt verification, not an automatic provider API/webhook integration.
+KBZPay, WavePay, AYA Pay, and Manual Payment are managed from the Telegram
+Admin Panel under **Payment Accounts**. The Primary Admin can edit account name,
+account phone/number, customer instructions, upload or remove a QR-code photo,
+and activate/deactivate each method. Methods start inactive and cannot be
+activated until an account name and number are saved. Only active methods appear
+at customer checkout.
 
-Configure destination details in the private .env using KBZPAY_ACCOUNT_NAME,
-KBZPAY_ACCOUNT_PHONE, WAVEPAY_ACCOUNT_NAME, WAVEPAY_ACCOUNT_PHONE,
-AYAPAY_ACCOUNT_NAME, AYAPAY_ACCOUNT_PHONE, MANUAL_ACCOUNT_NAME, and
-MANUAL_ACCOUNT_PHONE. Provider API verification requires official merchant
-access and webhook credentials; none are assumed here.
+Payment proof is submitted as a Telegram receipt photo or transaction reference.
+The admin reviews it manually; VPN key creation occurs only after approval.
+This is not automatic provider API/webhook verification. Official merchant API
+access and webhook credentials would be needed for automated reconciliation.
+
+Payment account details are stored in the persistent application database, not
+in environment variables. Keep the database volume backed up and access restricted.
 
 ## Current limitations
 

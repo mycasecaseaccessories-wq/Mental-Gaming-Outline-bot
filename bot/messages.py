@@ -98,6 +98,19 @@ MY: dict[str, str] = {
         "🖥️ Server: {server}"
     ),
 
+
+    "BTN_PAYMENT_SETTINGS": "💳 Payment Accounts",
+    "PAYCFG_MENU_TEXT": "💳 <b>Payment Account Management</b>\\n\\nPayment Method တစ်ခုကို ရွေးပြီး Account အချက်အလက်၊ QR Code နဲ့ Active Status ကို စီမံပါ။",
+    "PAYCFG_METHOD_TEXT": "💳 <b>{method}</b>\\nStatus: {status}\\nAccount Name: {account_name}\\nAccount Number: <code>{account_number}</code>\\nInstructions: {instructions}\\nQR: {qr_status}",
+    "PAYCFG_ASK_NAME": "✏️ {method} အတွက် Account Name ကို ပို့ပါ။\\nလက်ရှိတန်ဖိုးကို မပြောင်းလိုပါက /cancel လုပ်ပြီး ပြန်ဝင်ပါ။",
+    "PAYCFG_ASK_NUMBER": "📱 Account Phone / Number ကို ပို့ပါ။",
+    "PAYCFG_ASK_INSTRUCTIONS": "📝 Customer ကိုပြမည့် Payment Instructions ကို ပို့ပါ။",
+    "PAYCFG_SAVED": "✅ {method} Account အချက်အလက် သိမ်းဆည်းပြီးပါပြီ။",
+    "PAYCFG_ASK_QR": "🖼️ {method} အတွက် QR Code ဓာတ်ပုံကို ပို့ပါ။ ဖယ်ရှားရန် <code>-</code> ဟု ပို့ပါ။",
+    "PAYCFG_QR_SAVED": "✅ {method} QR Code ကို ပြင်ဆင်ပြီးပါပြီ။",
+    "PAYCFG_TOGGLED": "✅ {method} ကို {status} ပြောင်းပြီးပါပြီ။",
+    "PAYCFG_PRIMARY_ONLY": "⚠️ Payment Account များကို Primary Admin သာ ပြင်ဆင်နိုင်ပါသည်။",
+    "PAYCFG_NO_METHODS": "လက်ရှိ အသုံးပြုနိုင်သော Payment Method မရှိသေးပါ။ Admin ကို ဆက်သွယ်ပါ။",
     "PAYMENT_METHOD_SELECT": "🧾 <b>Order #{order_id}</b>\nPackage: <b>{package}</b>\nAmount: <b>{amount} {currency}</b>\n\nငွေပေးချေမည့်နည်းလမ်းကို ရွေးပါ။",
     "PAYMENT_INSTRUCTIONS": "💳 <b>{method}</b>\nOrder: <code>#{order_id}</code>\nပေးချေရမည့်ငွေ: <b>{amount} {currency}</b>{destination}\n\nငွေလွှဲပြီးပါက Receipt ဓာတ်ပုံ သို့မဟုတ် Transaction ID ကို ဒီ Chat ထဲ ပို့ပါ။ Admin အတည်ပြုပြီးမှ VPN Key ထုတ်ပေးပါမည်။",
     "PAYMENT_ORDER_INVALID": "⚠️ Order မမှန်ကန်တော့ပါ သို့မဟုတ် လုပ်ဆောင်ပြီးဖြစ်သည်။",
@@ -589,6 +602,19 @@ EN: dict[str, str] = {
         "🖥️ Server: {server}"
     ),
 
+
+    "BTN_PAYMENT_SETTINGS": "💳 Payment Accounts",
+    "PAYCFG_MENU_TEXT": "💳 <b>Payment Account Management</b>\\n\\nChoose a payment method to manage its account details, QR code and active status.",
+    "PAYCFG_METHOD_TEXT": "💳 <b>{method}</b>\\nStatus: {status}\\nAccount Name: {account_name}\\nAccount Number: <code>{account_number}</code>\\nInstructions: {instructions}\\nQR: {qr_status}",
+    "PAYCFG_ASK_NAME": "✏️ Send the account name for {method}.",
+    "PAYCFG_ASK_NUMBER": "📱 Send the account phone / number.",
+    "PAYCFG_ASK_INSTRUCTIONS": "📝 Send the payment instructions customers should see.",
+    "PAYCFG_SAVED": "✅ {method} account details saved.",
+    "PAYCFG_ASK_QR": "🖼️ Send a QR code photo for {method}. Send <code>-</code> to remove it.",
+    "PAYCFG_QR_SAVED": "✅ {method} QR code updated.",
+    "PAYCFG_TOGGLED": "✅ {method} is now {status}.",
+    "PAYCFG_PRIMARY_ONLY": "⚠️ Only the Primary Admin can change payment accounts.",
+    "PAYCFG_NO_METHODS": "No payment methods are currently available. Please contact the admin.",
     "PAYMENT_METHOD_SELECT": "🧾 <b>Order #{order_id}</b>\nPackage: <b>{package}</b>\nAmount: <b>{amount} {currency}</b>\n\nChoose a payment method.",
     "PAYMENT_INSTRUCTIONS": "💳 <b>{method}</b>\nOrder: <code>#{order_id}</code>\nAmount due: <b>{amount} {currency}</b>{destination}\n\nAfter transfer, send a receipt photo or transaction ID in this chat. Your VPN key is created only after admin approval.",
     "PAYMENT_ORDER_INVALID": "⚠️ This order is invalid or already processed.",

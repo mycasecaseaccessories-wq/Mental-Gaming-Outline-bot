@@ -112,19 +112,6 @@ MY: dict[str, str] = {
     "PAYMENT_KEY_DELIVERED": "🎉 <b>Payment အတည်ပြုပြီးပါပြီ!</b>\\nOrder: #{order_id}\\nPackage: <b>{package}</b>\\nExpiry: {expiry}\\nData: {limit}\\n\\n🔑 <b>Outline Access URL:</b>\\n<code>{access_url}</code>",
     "PAYMENT_CANCELLED": "❌ Order ကို Cancel လုပ်ပြီးပါပြီ။",
 
-    "PAYMENT_METHOD_SELECT": "🧾 <b>Order #{order_id}</b>\\nPackage: <b>{package}</b>\\nAmount: <b>{amount} {currency}</b>\\n\\nငွေပေးချေမည့်နည်းလမ်းကို ရွေးပါ။",
-    "PAYMENT_INSTRUCTIONS": "💳 <b>{method}</b>\\nOrder: <code>#{order_id}</code>\\nပေးချေရမည့်ငွေ: <b>{amount} {currency}</b>{destination}\\n\\nငွေလွှဲပြီးပါက Receipt ဓာတ်ပုံ သို့မဟုတ် Transaction ID ကို ဒီ Chat ထဲ ပို့ပါ။ Admin အတည်ပြုပြီးမှ VPN Key ထုတ်ပေးပါမည်။",
-    "PAYMENT_ORDER_INVALID": "⚠️ Order မမှန်ကန်တော့ပါ သို့မဟုတ် လုပ်ဆောင်ပြီးဖြစ်သည်။",
-    "PAYMENT_PROOF_REQUIRED": "🧾 Receipt ဓာတ်ပုံ သို့မဟုတ် Transaction ID ကို ပို့ပေးပါ။",
-    "PAYMENT_SUBMITTED": "✅ Order #{order_id} အတွက် အထောက်အထား လက်ခံရရှိပါပြီ။ Admin စစ်ဆေးပါမည်။",
-    "PAYMENT_REVIEW_NOTICE": "🧾 <b>Payment Review — Order #{order_id}</b>\\nCustomer: {name} (<code>{user_id}</code>)\\nMethod: {method}\\nAmount: <b>{amount} {currency}</b>\\nProof: {proof}",
-    "PAYMENT_ALREADY_REVIEWED": "⚠️ ဤ Order ကို စစ်ဆေးပြီးဖြစ်သည်။",
-    "PAYMENT_REJECTED": "❌ Order #{order_id} ငွေပေးချေမှုကို အတည်မပြုနိုင်ပါ။ Admin ကို ဆက်သွယ်ပါ။",
-    "PAYMENT_REJECTED_ADMIN": "❌ Order #{order_id} ကို Reject လုပ်ပြီးပါပြီ။",
-    "PAYMENT_APPROVED_ADMIN": "✅ Order #{order_id} အတည်ပြုပြီး Key ထုတ်ပေးပြီးပါပြီ။\\nKey: <b>{key}</b>",
-    "PAYMENT_PROVISION_FAILED": "⚠️ Order #{order_id} Payment အတည်ပြုပြီးသော်လည်း Key ထုတ်မရပါ။ Server ကို စစ်ဆေးပါ။",
-    "PAYMENT_KEY_DELIVERED": "🎉 <b>Payment အတည်ပြုပြီးပါပြီ!</b>\\nOrder: #{order_id}\\nPackage: <b>{package}</b>\\nExpiry: {expiry}\\nData: {limit}\\n\\n🔑 <b>Outline Access URL:</b>\\n<code>{access_url}</code>",
-    "PAYMENT_CANCELLED": "❌ Order ကို Cancel လုပ်ပြီးပါပြီ။",
     # Brand
     "BRAND_MENU_TEXT": (
         "🏷️ <b>Brand Label</b>\n\n"
@@ -616,19 +603,6 @@ EN: dict[str, str] = {
     "PAYMENT_KEY_DELIVERED": "🎉 <b>Payment approved!</b>\\nOrder: #{order_id}\\nPackage: <b>{package}</b>\\nExpiry: {expiry}\\nData: {limit}\\n\\n🔑 <b>Outline Access URL:</b>\\n<code>{access_url}</code>",
     "PAYMENT_CANCELLED": "❌ Order cancelled.",
 
-    "PAYMENT_METHOD_SELECT": "🧾 <b>Order #{order_id}</b>\\nPackage: <b>{package}</b>\\nAmount: <b>{amount} {currency}</b>\\n\\nChoose a payment method.",
-    "PAYMENT_INSTRUCTIONS": "💳 <b>{method}</b>\\nOrder: <code>#{order_id}</code>\\nAmount due: <b>{amount} {currency}</b>{destination}\\n\\nAfter transfer, send a receipt photo or transaction ID in this chat. Your VPN key is created only after admin approval.",
-    "PAYMENT_ORDER_INVALID": "⚠️ This order is invalid or already processed.",
-    "PAYMENT_PROOF_REQUIRED": "🧾 Send a receipt photo or transaction ID.",
-    "PAYMENT_SUBMITTED": "✅ Proof received for order #{order_id}. An admin will review it.",
-    "PAYMENT_REVIEW_NOTICE": "🧾 <b>Payment Review — Order #{order_id}</b>\\nCustomer: {name} (<code>{user_id}</code>)\\nMethod: {method}\\nAmount: <b>{amount} {currency}</b>\\nProof: {proof}",
-    "PAYMENT_ALREADY_REVIEWED": "⚠️ This order has already been reviewed.",
-    "PAYMENT_REJECTED": "❌ Payment for order #{order_id} could not be verified. Contact the admin.",
-    "PAYMENT_REJECTED_ADMIN": "❌ Order #{order_id} rejected.",
-    "PAYMENT_APPROVED_ADMIN": "✅ Order #{order_id} approved and key created.\\nKey: <b>{key}</b>",
-    "PAYMENT_PROVISION_FAILED": "⚠️ Order #{order_id} payment approved, but key creation failed. Check the server.",
-    "PAYMENT_KEY_DELIVERED": "🎉 <b>Payment approved!</b>\\nOrder: #{order_id}\\nPackage: <b>{package}</b>\\nExpiry: {expiry}\\nData: {limit}\\n\\n🔑 <b>Outline Access URL:</b>\\n<code>{access_url}</code>",
-    "PAYMENT_CANCELLED": "❌ Order cancelled.",
     "BRAND_MENU_TEXT": (
         "🏷️ <b>Brand Label</b>\n\n"
         "Current brand: <b>{brand}</b>\n\n"

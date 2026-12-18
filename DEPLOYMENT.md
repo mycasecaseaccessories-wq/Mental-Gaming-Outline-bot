@@ -32,13 +32,19 @@ sudo chown -R 10001:10001 /opt/outline-vpn-bot/data
 sudo chmod 700 /opt/outline-vpn-bot/data
 ```
 
-Clone the repository into `/opt/outline-vpn-bot`, copy `.env.example` to
-`.env`, edit it, and restrict permissions:
+After the reviewed changes have been approved and merged, clone the approved release into `/opt/outline-vpn-bot`. Do not deploy the draft hardening branch directly to production. Copy `.env.example` to `.env`, edit it, and restrict permissions:
 
 ```bash
 cp .env.example .env
 chmod 600 .env
+sudo chown -R 10001:10001 data
+sudo chmod 700 data
+
+# Validate the VPS, secrets, permissions and Compose configuration first
+bash scripts/vps-preflight.sh
 ```
+
+The app port is bound to `127.0.0.1` only. Put Caddy/Nginx (or another TLS reverse proxy) in front of it and proxy to `127.0.0.1:5000`. Do not open port 5000 in the public firewall. The reverse proxy must preserve the original HTTPS host when generating customer share links.
 
 ## 3. Build and start
 
@@ -59,17 +65,15 @@ Expected response: `ok`.
 
 ## 4. Backups
 
-The SQLite database is persisted in the host's `./data` directory. For a simple
-consistent backup, stop the bot first:
+The SQLite database is persisted in the host's `./data` directory. Run the included helper to stop the bot briefly, archive the data directory, create a SHA-256 checksum, and restart the bot:
 
 ```bash
-docker compose stop outline-bot
-tar -czf outline-bot-data-$(date -u +%Y%m%dT%H%M%SZ).tar.gz data
-docker compose start outline-bot
+bash scripts/backup.sh
 ```
 
 Keep encrypted off-host copies and test restores. A database backup alone is
-not sufficient: preserve the matching `ENCRYPTION_KEY` separately.
+not sufficient: preserve the matching `ENCRYPTION_KEY` separately in a secure
+secret store. The backup script deliberately excludes `.env` and secrets.
 
 ## 5. Updates and rollback
 
@@ -94,7 +98,8 @@ migration is confirmed backward-compatible.
 - Confirm customer share links use the correct HTTPS hostname.
 - Confirm expired and disabled keys cannot retrieve access URLs.
 - Confirm the database survives container recreation.
-- Confirm backups can be restored.
+- Confirm backups can be restored and the matching encryption key is available.
+- Confirm the public firewall does not expose port 5000; only the TLS reverse proxy is public.
 
 ## Customer payments and admin account management
 

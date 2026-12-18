@@ -45,6 +45,22 @@ class PaymentOrderTests(unittest.TestCase):
         self.assertFalse(payments.set_method(order_id, "Unknown Wallet"))
         self.assertTrue(payments.set_method(order_id, "AYA Pay"))
 
+    def test_payment_accounts_default_disabled_and_admin_configurable(self):
+        methods = payments.list_payment_methods()
+        self.assertEqual({row["method"] for row in methods},
+                         {"KBZPay", "WavePay", "AYA Pay", "Manual Payment"})
+        self.assertTrue(all(not row["is_active"] for row in methods))
+        self.assertIsNone(payments.toggle_payment_method("KBZPay"))
+        self.assertTrue(payments.save_payment_method("KBZPay", "Shop Name", "09-123456789", "Use KBZPay"))
+        self.assertTrue(payments.set_payment_qr("KBZPay", "telegram-file-id"))
+        self.assertTrue(payments.toggle_payment_method("KBZPay"))
+        active = payments.list_payment_methods(active_only=True)
+        self.assertEqual(len(active), 1)
+        self.assertEqual(active[0]["account_name"], "Shop Name")
+        self.assertEqual(active[0]["qr_file_id"], "telegram-file-id")
+        self.assertFalse(payments.toggle_payment_method("KBZPay") is None)
+        self.assertEqual(len(payments.list_payment_methods(active_only=True)), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

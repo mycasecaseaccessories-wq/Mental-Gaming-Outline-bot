@@ -85,6 +85,10 @@ def set_payment_qr(method,qr_file_id):
 def toggle_payment_method(method):
     if method not in PAYMENT_METHODS:return None
     with _conn() as c:
-        c.execute("UPDATE payment_methods SET is_active=1-is_active,updated_at=datetime('now') WHERE method=?",(method,))
-        row=c.execute("SELECT is_active FROM payment_methods WHERE method=?",(method,)).fetchone()
-        return bool(row["is_active"]) if row else None
+        row=c.execute("SELECT account_name,account_number,is_active FROM payment_methods WHERE method=?",(method,)).fetchone()
+        if not row:return None
+        enabling=not bool(row["is_active"])
+        if enabling and (not row["account_name"].strip() or not row["account_number"].strip()):
+            return None
+        c.execute("UPDATE payment_methods SET is_active=?,updated_at=datetime('now') WHERE method=?",(1 if enabling else 0,method))
+        return enabling

@@ -280,8 +280,11 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
         if action=="toggle":
             active=ps.toggle_payment_method(method)
             status="Active" if active else "Inactive"
-            _edit_or_send(bot,call,M.PAYCFG_TOGGLED.format(method=html.escape(method),status=status),
-                kb.payment_method_admin_actions(method,bool(active)))
+            if active is None:
+                _edit_or_send(bot,call,M.PAYCFG_NEEDS_DETAILS,kb.payment_method_admin_actions(method,False))
+            else:
+                _edit_or_send(bot,call,M.PAYCFG_TOGGLED.format(method=html.escape(method),status=status),
+                    kb.payment_method_admin_actions(method,bool(active)))
             return
         if action=="edit":
             _pending[uid]={"flow":"payment_account_edit","method":method}
@@ -2102,7 +2105,6 @@ def _step_payment_account_qr(message: telebot.types.Message, bot: telebot.TeleBo
     elif message.text and message.text.startswith("/"):
         _send(bot,message.chat.id,M.CANCELLED,kb.main_menu()); return
     else:
-        _send(bot,message.chat.id,M.PAYCFG_ASK_QR.format(method=html.escape(method)))
         _pending[uid]=p
         prompt=bot.send_message(message.chat.id,M.PAYCFG_ASK_QR.format(method=html.escape(method)),parse_mode="HTML")
         bot.register_next_step_handler(prompt,_step_payment_account_qr,bot)

@@ -274,6 +274,24 @@ def payment_review(order_id: int) -> types.InlineKeyboardMarkup:
            types.InlineKeyboardButton("❌ Reject",callback_data=f"payorder:reject:{order_id}"))
     return kb
 
+def customer_payment_methods(order_id: int) -> types.InlineKeyboardMarkup:
+    kb=types.InlineKeyboardMarkup(row_width=2)
+    for method in ("KBZPay","WavePay","AYA Pay","Manual Payment"):
+        kb.add(types.InlineKeyboardButton(method,callback_data=f"cust:paymethod:{order_id}:{method}"))
+    kb.add(types.InlineKeyboardButton(M.CANCEL,callback_data=f"cust:paycancel:{order_id}"))
+    return kb
+
+def cancel_payment_order(order_id: int) -> types.InlineKeyboardMarkup:
+    kb=types.InlineKeyboardMarkup()
+    kb.add(types.InlineKeyboardButton(M.CANCEL,callback_data=f"cust:paycancel:{order_id}"))
+    return kb
+
+def payment_review(order_id: int) -> types.InlineKeyboardMarkup:
+    kb=types.InlineKeyboardMarkup(row_width=2)
+    kb.add(types.InlineKeyboardButton("✅ Approve & Create Key",callback_data=f"payorder:approve:{order_id}"),
+           types.InlineKeyboardButton("❌ Reject",callback_data=f"payorder:reject:{order_id}"))
+    return kb
+
 # ── Broadcast ───────────────────────────────────────────────────────────────
 
 def broadcast_confirm() -> types.InlineKeyboardMarkup:

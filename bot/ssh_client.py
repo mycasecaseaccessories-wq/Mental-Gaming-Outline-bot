@@ -46,8 +46,8 @@ _INSTALL_SCRIPT = _DOCKER_PREINSTALL + _OUTLINE_INSTALL_CMD
 
 
 def _load_pkey(key_str: str):
-    from paramiko import RSAKey, DSSKey, ECDSAKey, Ed25519Key
-    for cls in (Ed25519Key, ECDSAKey, RSAKey, DSSKey):
+    from paramiko import RSAKey, ECDSAKey, Ed25519Key
+    for cls in (Ed25519Key, ECDSAKey, RSAKey):
         try:
             return cls.from_private_key(io.StringIO(key_str))
         except Exception:

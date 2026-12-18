@@ -76,7 +76,7 @@ known_hosts file. Example for port 22:
 sudo touch data/known_hosts
 sudo chown 10001:10001 data/known_hosts
 sudo chmod 600 data/known_hosts
-ssh-keyscan -H -p 22 YOUR_VPS_IP >> data/known_hosts
+ssh-keyscan -p 22 YOUR_VPS_IP >> data/known_hosts
 ssh-keygen -lf data/known_hosts -E sha256
 ```
 

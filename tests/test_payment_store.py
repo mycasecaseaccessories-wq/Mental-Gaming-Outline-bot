@@ -30,12 +30,15 @@ class PaymentOrderTests(unittest.TestCase):
         self.assertFalse(payments.review_order(order_id, "rejected", 999))
         self.assertEqual(payments.get_order(order_id)["status"], "approved")
 
-    def test_customer_cannot_cancel_after_receipt_submission(self):
-        order_id = payments.create_order(456, 8, "7 Days", 1000, "MMK", 7, None, 2)
-        self.assertTrue(payments.set_method(order_id, "WavePay"))
-        self.assertFalse(payments.cancel_order(order_id, 456))
-        self.assertTrue(payments.submit_receipt(order_id, proof_text="REF-456"))
-        self.assertFalse(payments.cancel_order(order_id, 456))
+    def test_customer_can_cancel_before_receipt_but_not_after_submission(self):
+        cancellable = payments.create_order(456, 8, "7 Days", 1000, "MMK", 7, None, 2)
+        self.assertTrue(payments.set_method(cancellable, "WavePay"))
+        self.assertTrue(payments.cancel_order(cancellable, 456))
+
+        submitted = payments.create_order(456, 8, "7 Days", 1000, "MMK", 7, None, 2)
+        self.assertTrue(payments.set_method(submitted, "WavePay"))
+        self.assertTrue(payments.submit_receipt(submitted, proof_text="REF-456"))
+        self.assertFalse(payments.cancel_order(submitted, 456))
 
     def test_only_supported_methods_are_accepted(self):
         order_id = payments.create_order(789, 9, "1 Month", 3000, "MMK", 30, None, 2)

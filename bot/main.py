@@ -89,6 +89,12 @@ def share_page(token: str):
     if not key_rec:
         abort(404)
 
+    # A disabled key must never be disclosed through its public share URL.
+    if key_rec["is_disabled"]:
+        return (_simple_page("Key Disabled",
+                             "This VPN key has been disabled. Please contact your admin."),
+                410, {"Content-Type": "text/html; charset=utf-8"})
+
     expiry  = key_rec["expiry_date"]
     if expiry:
         try:

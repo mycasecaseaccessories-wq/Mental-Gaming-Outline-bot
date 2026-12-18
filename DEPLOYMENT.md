@@ -96,6 +96,19 @@ migration is confirmed backward-compatible.
 - Confirm the database survives container recreation.
 - Confirm backups can be restored.
 
+## Customer payments
+
+Customers can select KBZPay, WavePay, AYA Pay, or Manual Payment, then submit a
+receipt photo or transaction reference in Telegram. The primary admin reviews
+the evidence; only an approved order triggers VPN key creation. This is manual
+receipt verification, not an automatic provider API/webhook integration.
+
+Configure destination details in the private .env using KBZPAY_ACCOUNT_NAME,
+KBZPAY_ACCOUNT_PHONE, WAVEPAY_ACCOUNT_NAME, WAVEPAY_ACCOUNT_PHONE,
+AYAPAY_ACCOUNT_NAME, AYAPAY_ACCOUNT_PHONE, MANUAL_ACCOUNT_NAME, and
+MANUAL_ACCOUNT_PHONE. Provider API verification requires official merchant
+access and webhook credentials; none are assumed here.
+
 ## Current limitations
 
 This package does not provision a VPS, configure DNS/TLS, or connect to a real

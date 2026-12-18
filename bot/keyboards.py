@@ -9,6 +9,7 @@ def main_menu() -> types.InlineKeyboardMarkup:
         types.InlineKeyboardButton(M.BTN_SERVER_MGMT,  callback_data="menu:servers"),
         types.InlineKeyboardButton(M.BTN_KEY_MGMT,     callback_data="menu:keys"),
         types.InlineKeyboardButton(M.BTN_PACKAGES,     callback_data="menu:packages"),
+        types.InlineKeyboardButton(M.BTN_PAYMENT_SETTINGS, callback_data="paycfg:menu"),
         types.InlineKeyboardButton(M.BTN_ADMINS,       callback_data="menu:admins"),
         types.InlineKeyboardButton(M.BTN_CUSTOMERS,    callback_data="menu:customers"),
         types.InlineKeyboardButton(M.BTN_BROADCAST,    callback_data="menu:broadcast"),
@@ -256,11 +257,28 @@ def payment_menu(server_id: int, key_id: str) -> types.InlineKeyboardMarkup:
     return kb
 
 
-def customer_payment_methods(order_id: int) -> types.InlineKeyboardMarkup:
+def customer_payment_methods(order_id: int, methods) -> types.InlineKeyboardMarkup:
     kb=types.InlineKeyboardMarkup(row_width=2)
-    for method in ("KBZPay","WavePay","AYA Pay","Manual Payment"):
+    for row in methods:
+        method=row["method"]
         kb.add(types.InlineKeyboardButton(method,callback_data=f"cust:paymethod:{order_id}:{method}"))
     kb.add(types.InlineKeyboardButton(M.CANCEL,callback_data=f"cust:paycancel:{order_id}"))
+    return kb
+
+def payment_settings_menu(methods) -> types.InlineKeyboardMarkup:
+    kb=types.InlineKeyboardMarkup(row_width=1)
+    for row in methods:
+        state="🟢 Active" if row["is_active"] else "⚪ Inactive"
+        kb.add(types.InlineKeyboardButton(f"{row['method']} · {state}",callback_data=f"paycfg:view:{row['method']}"))
+    kb.add(types.InlineKeyboardButton(M.BACK,callback_data="menu:main"))
+    return kb
+
+def payment_method_admin_actions(method: str, active: bool) -> types.InlineKeyboardMarkup:
+    kb=types.InlineKeyboardMarkup(row_width=2)
+    kb.add(types.InlineKeyboardButton("✏️ Edit Account",callback_data=f"paycfg:edit:{method}"),
+           types.InlineKeyboardButton("🖼️ Update QR",callback_data=f"paycfg:qr:{method}"))
+    kb.add(types.InlineKeyboardButton("🔴 Deactivate" if active else "🟢 Activate",callback_data=f"paycfg:toggle:{method}"))
+    kb.add(types.InlineKeyboardButton(M.BACK,callback_data="paycfg:menu"))
     return kb
 
 def cancel_payment_order(order_id: int) -> types.InlineKeyboardMarkup:

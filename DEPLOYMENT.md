@@ -17,10 +17,23 @@ may contain values encrypted with the old `TELEGRAM_BOT_TOKEN` fallback or a
 previous dedicated key. For an existing database, set `LEGACY_ENCRYPTION_KEY`
 to the exact old encryption secret while setting the new `ENCRYPTION_KEY`.
 If the old release had no dedicated key, the legacy secret is the exact old
-`TELEGRAM_BOT_TOKEN`. Keep both keys until every old record has been migrated
+`TELEGRAM_BOT_TOKEN`. Keep both keys until the included migration script has completed successfully
 and a restore test has passed. Never guess, rotate, or discard either key.
 For a brand-new database, generate a random `ENCRYPTION_KEY` before first startup
 and leave `LEGACY_ENCRYPTION_KEY` blank.
+
+For an existing database, back it up first, then stop the bot and run the
+migration from the built image. Start the bot again only after it succeeds:
+
+```bash
+docker compose stop outline-bot
+docker compose run --rm --no-deps outline-bot python /app/scripts/migrate-encryption-key.py
+docker compose start outline-bot
+```
+
+You may add `--dry-run` to verify that all stored values can be decrypted
+before changing the database. Keep the legacy secret until you have verified
+the migrated server connections and tested a restore.
 
 ## 2. Prepare the VPS
 

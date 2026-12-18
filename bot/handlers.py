@@ -200,6 +200,48 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
         )
         return
 
+    elif data == "cust:packages":
+        packages = db.get_packages(active_only=True)
+        if not packages:
+            _edit_or_send(bot, call, M.CUSTOMER_PKG_NONE, kb.customer_self_menu())
+            return
+        text = M.CUSTOMER_PKG_HEADER
+        for p in packages:
+            text += M.CUSTOMER_PKG_ITEM.format(
+                name=p["name"],
+                price=f"{p['price']:,}",
+                days=p["duration_days"],
+                limit=_fmt_limit(p["data_limit_gb"]),
+            )
+        _edit_or_send(bot, call, text, kb.customer_packages_keyboard(packages))
+
+    elif data.startswith("cust:buy:"):
+        pkg=db.get_package(int(data.split(":")[2]))
+        if not pkg or not pkg["active"] or not pkg["server_id"] or not db.get_server(pkg["server_id"]):
+            _edit_or_send(bot,call,M.CUSTOMER_PKG_NO_SERVER,kb.customer_self_menu()); return
+        oid=ps.create_order(uid,pkg["id"],pkg["name"],int(pkg["price"]),pkg["currency"] or "MMK",
+            int(pkg["duration_days"]),pkg["data_limit_gb"],int(pkg["server_id"]))
+        _edit_or_send(bot,call,M.PAYMENT_METHOD_SELECT.format(order_id=oid,package=html.escape(pkg["name"]),
+            amount=f"{int(pkg['price']):,}",currency=html.escape(pkg["currency"] or "MMK")),kb.customer_payment_methods(oid))
+
+    elif data.startswith("cust:paymethod:"):
+        _,_,oid,method=data.split(":",3); oid=int(oid); order=ps.get_order(oid)
+        if not order or order["tg_user_id"]!=uid or order["status"]!="awaiting_method" or not ps.set_method(oid,method):
+            _edit_or_send(bot,call,M.PAYMENT_ORDER_INVALID,kb.customer_self_menu()); return
+        import os
+        prefix={"KBZPay":"KBZPAY","WavePay":"WAVEPAY","AYA Pay":"AYAPAY","Manual Payment":"MANUAL"}[method]
+        an=os.environ.get(prefix+"_ACCOUNT_NAME","").strip(); ap=os.environ.get(prefix+"_ACCOUNT_PHONE","").strip()
+        dest=(f"\n👤 အကောင့်အမည်: <b>{html.escape(an)}</b>" if an else "")+(f"\n📱 ဖုန်း/အကောင့်: <code>{html.escape(ap)}</code>" if ap else "")
+        if not dest: dest="\nငွေလွှဲအကောင့်အသေးစိတ်ကို Admin ထံမှ ရယူပါ။"
+        _edit_or_send(bot,call,M.PAYMENT_INSTRUCTIONS.format(method=html.escape(method),order_id=oid,
+            amount=f"{int(order['amount']):,}",currency=html.escape(order["currency"]),destination=dest),kb.cancel_payment_order(oid))
+
+    elif data.startswith("cust:paycancel:"):
+        oid=int(data.split(":")[2])
+        _edit_or_send(bot,call,M.PAYMENT_CANCELLED if ps.cancel_order(oid,uid) else M.PAYMENT_ORDER_INVALID,kb.customer_self_menu())
+        return
+
+
     if not _is_admin(uid):
         return
 
@@ -508,47 +550,6 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
             _edit_or_send(bot, call, M.PACKAGE_DELETED + "\n\n" + text, kb.package_list_keyboard(packages))
 
     # ── Package (customer buy) ─────────────────────────────────────────────
-    elif data == "cust:packages":
-        packages = db.get_packages(active_only=True)
-        if not packages:
-            _edit_or_send(bot, call, M.CUSTOMER_PKG_NONE, kb.customer_self_menu())
-            return
-        text = M.CUSTOMER_PKG_HEADER
-        for p in packages:
-            text += M.CUSTOMER_PKG_ITEM.format(
-                name=p["name"],
-                price=f"{p['price']:,}",
-                days=p["duration_days"],
-                limit=_fmt_limit(p["data_limit_gb"]),
-            )
-        _edit_or_send(bot, call, text, kb.customer_packages_keyboard(packages))
-
-    elif data.startswith("cust:buy:"):
-        pkg=db.get_package(int(data.split(":")[2]))
-        if not pkg or not pkg["active"] or not pkg["server_id"] or not db.get_server(pkg["server_id"]):
-            _edit_or_send(bot,call,M.CUSTOMER_PKG_NO_SERVER,kb.customer_self_menu()); return
-        oid=ps.create_order(uid,pkg["id"],pkg["name"],int(pkg["price"]),pkg["currency"] or "MMK",
-            int(pkg["duration_days"]),pkg["data_limit_gb"],int(pkg["server_id"]))
-        _edit_or_send(bot,call,M.PAYMENT_METHOD_SELECT.format(order_id=oid,package=html.escape(pkg["name"]),
-            amount=f"{int(pkg['price']):,}",currency=html.escape(pkg["currency"] or "MMK")),kb.customer_payment_methods(oid))
-
-    elif data.startswith("cust:paymethod:"):
-        _,_,oid,method=data.split(":",3); oid=int(oid); order=ps.get_order(oid)
-        if not order or order["tg_user_id"]!=uid or order["status"]!="awaiting_method" or not ps.set_method(oid,method):
-            _edit_or_send(bot,call,M.PAYMENT_ORDER_INVALID,kb.customer_self_menu()); return
-        import os
-        prefix={"KBZPay":"KBZPAY","WavePay":"WAVEPAY","AYA Pay":"AYAPAY","Manual Payment":"MANUAL"}[method]
-        an=os.environ.get(prefix+"_ACCOUNT_NAME","").strip(); ap=os.environ.get(prefix+"_ACCOUNT_PHONE","").strip()
-        dest=(f"\\n👤 အကောင့်အမည်: <b>{html.escape(an)}</b>" if an else "")+(f"\\n📱 ဖုန်း/အကောင့်: <code>{html.escape(ap)}</code>" if ap else "")
-        if not dest: dest="\\nငွေလွှဲအကောင့်အသေးစိတ်ကို Admin ထံမှ ရယူပါ။"
-        _edit_or_send(bot,call,M.PAYMENT_INSTRUCTIONS.format(method=html.escape(method),order_id=oid,
-            amount=f"{int(order['amount']):,}",currency=html.escape(order["currency"]),destination=dest),kb.cancel_payment_order(oid))
-
-    elif data.startswith("cust:paycancel:"):
-        oid=int(data.split(":")[2])
-        _edit_or_send(bot,call,M.PAYMENT_CANCELLED if ps.cancel_order(oid,uid) else M.PAYMENT_ORDER_INVALID,kb.customer_self_menu())
-        return
-
     # ── Server: add (type selector) ────────────────────────────────────────
     elif data == "srv:add":
         _pending.pop(uid, None)

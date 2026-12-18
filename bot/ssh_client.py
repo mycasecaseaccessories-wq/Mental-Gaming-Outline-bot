@@ -2,6 +2,7 @@
 import io
 import json
 import logging
+import os
 import re
 import time
 
@@ -45,8 +46,8 @@ _INSTALL_SCRIPT = _DOCKER_PREINSTALL + _OUTLINE_INSTALL_CMD
 
 
 def _load_pkey(key_str: str):
-    from paramiko import RSAKey, DSSKey, ECDSAKey, Ed25519Key
-    for cls in (Ed25519Key, ECDSAKey, RSAKey, DSSKey):
+    from paramiko import RSAKey, ECDSAKey, Ed25519Key
+    for cls in (Ed25519Key, ECDSAKey, RSAKey):
         try:
             return cls.from_private_key(io.StringIO(key_str))
         except Exception:
@@ -65,7 +66,14 @@ def _make_client(
     private_key_str: str | None,
 ) -> paramiko.SSHClient:
     client = paramiko.SSHClient()
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    # Reject unknown hosts: only connect when the host key is pre-trusted.
+    client.load_system_host_keys()
+    known_hosts_file = os.environ.get(
+        "SSH_KNOWN_HOSTS_FILE", "/app/bot/data/known_hosts"
+    ).strip()
+    if known_hosts_file and os.path.isfile(os.path.expanduser(known_hosts_file)):
+        client.load_host_keys(os.path.expanduser(known_hosts_file))
+    client.set_missing_host_key_policy(paramiko.RejectPolicy())
 
     connect_kwargs = dict(
         hostname=host,

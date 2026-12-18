@@ -11,6 +11,7 @@ from flask import Flask, abort, request
 
 import database as db
 import handlers
+import payment_store as ps
 import messages as M
 import scheduler as sched
 import settings_store as ss
@@ -88,6 +89,12 @@ def share_page(token: str):
     key_rec = db.get_key_by_share_token(token)
     if not key_rec:
         abort(404)
+
+    # A disabled key must never be disclosed through its public share URL.
+    if key_rec["is_disabled"]:
+        return (_simple_page("Key Disabled",
+                             "This VPN key has been disabled. Please contact your admin."),
+                410, {"Content-Type": "text/html; charset=utf-8"})
 
     expiry  = key_rec["expiry_date"]
     if expiry:
@@ -288,6 +295,7 @@ def main():
 
     logger.info("Initializing database…")
     db.init_db()
+    ps.init_db()
 
     logger.info(f"Starting bot for admin: {ADMIN_USER_ID}")
     bot = telebot.TeleBot(BOT_TOKEN, parse_mode=None)

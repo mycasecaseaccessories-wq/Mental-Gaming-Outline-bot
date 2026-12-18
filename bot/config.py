@@ -12,3 +12,5 @@ SHARE_BASE_URL = os.environ.get(
     "SHARE_BASE_URL",
     f"https://{_replit_domain}" if _replit_domain else "",
 )
+
+

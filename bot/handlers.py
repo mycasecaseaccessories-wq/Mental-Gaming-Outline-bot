@@ -11,6 +11,7 @@ import keyboards as kb
 import messages as M
 import outline_client as oc
 import settings_store as ss
+import payment_store as ps
 import ssh_client as sc
 from config import SHARE_BASE_URL
 
@@ -199,7 +200,139 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
         )
         return
 
+    elif data == "cust:packages":
+        packages = db.get_packages(active_only=True)
+        if not packages:
+            _edit_or_send(bot, call, M.CUSTOMER_PKG_NONE, kb.customer_self_menu())
+            return
+        text = M.CUSTOMER_PKG_HEADER
+        for p in packages:
+            text += M.CUSTOMER_PKG_ITEM.format(
+                name=p["name"],
+                price=f"{p['price']:,}",
+                days=p["duration_days"],
+                limit=_fmt_limit(p["data_limit_gb"]),
+            )
+        _edit_or_send(bot, call, text, kb.customer_packages_keyboard(packages))
+
+    elif data.startswith("cust:buy:"):
+        pkg=db.get_package(int(data.split(":")[2]))
+        if not pkg or not pkg["active"] or not pkg["server_id"] or not db.get_server(pkg["server_id"]):
+            _edit_or_send(bot,call,M.CUSTOMER_PKG_NO_SERVER,kb.customer_self_menu()); return
+        active_methods=ps.list_payment_methods(active_only=True)
+        if not active_methods:
+            _edit_or_send(bot,call,M.PAYCFG_NO_METHODS,kb.customer_self_menu()); return
+        oid=ps.create_order(uid,pkg["id"],pkg["name"],int(pkg["price"]),pkg["currency"] or "MMK",
+            int(pkg["duration_days"]),pkg["data_limit_gb"],int(pkg["server_id"]))
+        _edit_or_send(bot,call,M.PAYMENT_METHOD_SELECT.format(order_id=oid,package=html.escape(pkg["name"]),
+            amount=f"{int(pkg['price']):,}",currency=html.escape(pkg["currency"] or "MMK")),
+            kb.customer_payment_methods(oid,active_methods))
+
+    elif data.startswith("cust:paymethod:"):
+        _,_,oid,method=data.split(":",3); oid=int(oid); order=ps.get_order(oid)
+        config=ps.get_payment_method(method)
+        if (not order or order["tg_user_id"]!=uid or order["status"]!="awaiting_method"
+                or not config or not config["is_active"] or not ps.set_method(oid,method)):
+            _edit_or_send(bot,call,M.PAYMENT_ORDER_INVALID,kb.customer_self_menu()); return
+        dest=(f"\n👤 အကောင့်အမည်: <b>{html.escape(config['account_name'])}</b>" if config["account_name"] else "")
+        dest+=(f"\n📱 ဖုန်း/အကောင့်: <code>{html.escape(config['account_number'])}</code>" if config["account_number"] else "")
+        dest+=(f"\n📝 {html.escape(config['instructions'])}" if config["instructions"] else "")
+        if not dest: dest="\nငွေလွှဲအကောင့်အသေးစိတ်ကို Admin ထံမှ ရယူပါ။"
+        _edit_or_send(bot,call,M.PAYMENT_INSTRUCTIONS.format(method=html.escape(method),order_id=oid,
+            amount=f"{int(order['amount']):,}",currency=html.escape(order["currency"]),destination=dest),
+            kb.cancel_payment_order(oid))
+        if config["qr_file_id"]:
+            try: bot.send_photo(call.message.chat.id,config["qr_file_id"],caption=f"{method} Payment QR")
+            except Exception: logger.exception("Unable to send payment QR for %s",method)
+
+    elif data.startswith("cust:paycancel:"):
+        oid=int(data.split(":")[2])
+        _edit_or_send(bot,call,M.PAYMENT_CANCELLED if ps.cancel_order(oid,uid) else M.PAYMENT_ORDER_INVALID,kb.customer_self_menu())
+        return
+
+
     if not _is_admin(uid):
+        return
+
+    # ── Payment account administration (primary admin only for changes) ──
+    if data == "paycfg:menu":
+        _pending.pop(uid,None)
+        rows=ps.list_payment_methods()
+        _edit_or_send(bot,call,M.PAYCFG_MENU_TEXT,kb.payment_settings_menu(rows))
+        return
+    if data.startswith("paycfg:"):
+        action,method=data.split(":",2)[1:]
+        config=ps.get_payment_method(method)
+        if not config:
+            _edit_or_send(bot,call,M.ERROR,kb.main_menu()); return
+        if action=="view":
+            status="🟢 Active" if config["is_active"] else "⚪ Inactive"
+            body=M.PAYCFG_METHOD_TEXT.format(method=html.escape(method),status=status,
+                account_name=html.escape(config["account_name"] or "—"),
+                account_number=html.escape(config["account_number"] or "—"),
+                instructions=html.escape(config["instructions"] or "—"),
+                qr_status="Uploaded" if config["qr_file_id"] else "Not set")
+            _edit_or_send(bot,call,body,kb.payment_method_admin_actions(method,bool(config["is_active"])))
+            return
+        if not _is_primary_admin(uid):
+            _edit_or_send(bot,call,M.PAYCFG_PRIMARY_ONLY,kb.payment_settings_menu(ps.list_payment_methods()))
+            return
+        if action=="toggle":
+            active=ps.toggle_payment_method(method)
+            status="Active" if active else "Inactive"
+            if active is None:
+                _edit_or_send(bot,call,M.PAYCFG_NEEDS_DETAILS,kb.payment_method_admin_actions(method,False))
+            else:
+                _edit_or_send(bot,call,M.PAYCFG_TOGGLED.format(method=html.escape(method),status=status),
+                    kb.payment_method_admin_actions(method,bool(active)))
+            return
+        if action=="edit":
+            _pending[uid]={"flow":"payment_account_edit","method":method}
+            msg=bot.send_message(call.message.chat.id,M.PAYCFG_ASK_NAME.format(method=html.escape(method)),parse_mode="HTML")
+            bot.register_next_step_handler(msg,_step_payment_account_name,bot)
+            return
+        if action=="qr":
+            _pending[uid]={"flow":"payment_account_qr","method":method}
+            msg=bot.send_message(call.message.chat.id,M.PAYCFG_ASK_QR.format(method=html.escape(method)),parse_mode="HTML")
+            bot.register_next_step_handler(msg,_step_payment_account_qr,bot)
+            return
+        return
+
+    if data.startswith("payorder:approve:") or data.startswith("payorder:reject:"):
+        action,oid=data.split(":")[1],int(data.split(":")[2]); order=ps.get_order(oid)
+        if not order or order["status"]!="pending_review":
+            _edit_or_send(bot,call,M.PAYMENT_ALREADY_REVIEWED,kb.main_menu()); return
+        if action=="reject":
+            ps.review_order(oid,"rejected",uid)
+            try: bot.send_message(order["tg_user_id"],M.PAYMENT_REJECTED.format(order_id=oid))
+            except Exception: pass
+            _edit_or_send(bot,call,M.PAYMENT_REJECTED_ADMIN.format(order_id=oid),kb.main_menu()); return
+        if not ps.review_order(oid,"approved",uid):
+            _edit_or_send(bot,call,M.PAYMENT_ALREADY_REVIEWED,kb.main_menu()); return
+        server=db.get_server(order["server_id"])
+        if not server:
+            ps.mark_provision_failed(oid); _edit_or_send(bot,call,M.PAYMENT_PROVISION_FAILED.format(order_id=oid),kb.main_menu()); return
+        customer=db.get_customer(order["tg_user_id"])
+        customer_name=html.escape((customer["name"] if customer else None) or str(order["tg_user_id"]))
+        key_name=f"{customer_name} — {order['package_name']}"
+        limit=int(order["data_limit_gb"]*1024**3) if order["data_limit_gb"] else None
+        try:
+            vpn=oc.create_key(server["api_url"],server["cert_sha256"],key_name,limit)
+            expiry=(datetime.utcnow()+timedelta(days=order["duration_days"])).isoformat()
+            kid=db.add_key_record(server["id"],str(vpn.key_id),key_name,order["data_limit_gb"],expiry)
+            db.set_key_customer(server["id"],str(vpn.key_id),order["tg_user_id"])
+            db.add_payment(kid,key_name,order["amount"],order["currency"],f"Order #{oid} | {order['method']} | approved by {uid}")
+            ps.attach_key(oid,kid)
+            url=oc.apply_brand(vpn.access_url or "",ss.get_brand())
+            bot.send_message(order["tg_user_id"],M.PAYMENT_KEY_DELIVERED.format(order_id=oid,
+                package=html.escape(order["package_name"]),expiry=expiry[:10],limit=_fmt_limit(order["data_limit_gb"]),
+                access_url=html.escape(url or "—")),parse_mode="HTML")
+            _edit_or_send(bot,call,M.PAYMENT_APPROVED_ADMIN.format(order_id=oid,key=html.escape(key_name)),kb.main_menu())
+        except Exception as exc:
+            logger.exception("Key provisioning failed for approved order %s",oid); ps.mark_provision_failed(oid)
+            _edit_or_send(bot,call,M.PAYMENT_PROVISION_FAILED.format(order_id=oid),kb.main_menu())
+            try: bot.send_message(_get_admin_id(),f"Order #{oid}: payment approved but key provisioning failed: {html.escape(str(exc))}")
+            except Exception: pass
         return
 
     # ── Language ───────────────────────────────────────────────────────────
@@ -470,74 +603,6 @@ def handle_callback(bot: telebot.TeleBot, call: telebot.types.CallbackQuery):
             _edit_or_send(bot, call, M.PACKAGE_DELETED + "\n\n" + text, kb.package_list_keyboard(packages))
 
     # ── Package (customer buy) ─────────────────────────────────────────────
-    elif data == "cust:packages":
-        packages = db.get_packages(active_only=True)
-        if not packages:
-            _edit_or_send(bot, call, M.CUSTOMER_PKG_NONE, kb.customer_self_menu())
-            return
-        text = M.CUSTOMER_PKG_HEADER
-        for p in packages:
-            text += M.CUSTOMER_PKG_ITEM.format(
-                name=p["name"],
-                price=f"{p['price']:,}",
-                days=p["duration_days"],
-                limit=_fmt_limit(p["data_limit_gb"]),
-            )
-        _edit_or_send(bot, call, text, kb.customer_packages_keyboard(packages))
-
-    elif data.startswith("cust:buy:"):
-        pkg_id = int(data.split(":")[2])
-        pkg = db.get_package(pkg_id)
-        if not pkg or not pkg["active"]:
-            _edit_or_send(bot, call, M.CUSTOMER_PKG_NONE, kb.customer_self_menu())
-            return
-        server = db.get_server(pkg["server_id"]) if pkg["server_id"] else None
-        if not server:
-            _edit_or_send(bot, call, M.CUSTOMER_PKG_NO_SERVER, kb.customer_self_menu())
-            return
-        user_name = html.escape(call.from_user.full_name or str(uid))
-        key_name  = f"{user_name} — {pkg['name']}"
-        limit_bytes = int(pkg["data_limit_gb"] * 1024 ** 3) if pkg["data_limit_gb"] else None
-        try:
-            vpn_key = oc.create_key(server["api_url"], server["cert_sha256"], key_name, limit_bytes)
-        except Exception as e:
-            _edit_or_send(bot, call, f"❌ Key မဖန်တီးနိုင်ပါ:\n<code>{html.escape(str(e))}</code>", kb.customer_self_menu())
-            return
-        expiry_dt = (datetime.utcnow() + timedelta(days=pkg["duration_days"])).isoformat()
-        db.add_key_record(
-            server_id=server["id"],
-            key_id=str(vpn_key.key_id),
-            name=key_name,
-            data_limit_gb=pkg["data_limit_gb"],
-            expiry_date=expiry_dt,
-        )
-        db.set_key_customer(server["id"], str(vpn_key.key_id), uid)
-        access_url = oc.apply_brand(vpn_key.access_url or "", ss.get_brand())
-        _edit_or_send(
-            bot, call,
-            M.CUSTOMER_KEY_FROM_PKG.format(
-                pkg_name=html.escape(pkg["name"]),
-                expiry=expiry_dt[:10],
-                limit=_fmt_limit(pkg["data_limit_gb"]),
-                access_url=html.escape(access_url or "—"),
-            ),
-            kb.customer_self_menu(),
-        )
-        # Notify admin
-        from config import ADMIN_USER_ID as _ADMIN_ID
-        try:
-            bot.send_message(
-                _ADMIN_ID,
-                M.ADMIN_PKG_KEY_CREATED.format(
-                    user=user_name,
-                    pkg=html.escape(pkg["name"]),
-                    server=html.escape(server["name"]),
-                ),
-                parse_mode="HTML",
-            )
-        except Exception:
-            pass
-
     # ── Server: add (type selector) ────────────────────────────────────────
     elif data == "srv:add":
         _pending.pop(uid, None)
@@ -1971,6 +2036,84 @@ def _run_provision(bot: telebot.TeleBot, chat_id: int, uid: int, p: dict):
 
 # ── Register all handlers ──────────────────────────────────────────────────
 
+
+def handle_customer_payment_proof(bot: telebot.TeleBot, message: telebot.types.Message):
+    uid=message.from_user.id
+    if _is_admin(uid): return
+    order=ps.get_waiting_order(uid)
+    if not order: return
+    photo=message.photo[-1].file_id if message.photo else None
+    proof=(message.caption or "").strip() if photo else (message.text or "").strip()
+    if not ps.submit_receipt(order["id"],photo,proof):
+        _send(bot,message.chat.id,M.PAYMENT_PROOF_REQUIRED); return
+    customer=message.from_user
+    summary=M.PAYMENT_REVIEW_NOTICE.format(order_id=order["id"],name=html.escape(customer.full_name or str(uid)),
+        user_id=uid,method=html.escape(order["method"]),amount=f"{int(order['amount']):,}",
+        currency=html.escape(order["currency"]),proof=html.escape(proof[:500] or "Photo receipt attached"))
+    try:
+        if photo: bot.send_photo(_get_admin_id(),photo,caption=summary,parse_mode="HTML",reply_markup=kb.payment_review(order["id"]))
+        else: bot.send_message(_get_admin_id(),summary,parse_mode="HTML",reply_markup=kb.payment_review(order["id"]))
+    except Exception: logger.exception("Payment admin notification failed for order %s",order["id"])
+    _send(bot,message.chat.id,M.PAYMENT_SUBMITTED.format(order_id=order["id"]))
+
+
+
+
+def _step_payment_account_name(message: telebot.types.Message, bot: telebot.TeleBot):
+    uid=message.from_user.id
+    p=_pending.get(uid)
+    if not _is_primary_admin(uid) or not p or p.get("flow")!="payment_account_edit": return
+    if message.text and message.text.startswith("/"):
+        _pending.pop(uid,None); _send(bot,message.chat.id,M.CANCELLED,kb.main_menu()); return
+    p["account_name"]=(message.text or "").strip()
+    prompt=bot.send_message(message.chat.id,M.PAYCFG_ASK_NUMBER,parse_mode="HTML")
+    bot.register_next_step_handler(prompt,_step_payment_account_number,bot)
+
+
+def _step_payment_account_number(message: telebot.types.Message, bot: telebot.TeleBot):
+    uid=message.from_user.id
+    p=_pending.get(uid)
+    if not _is_primary_admin(uid) or not p or p.get("flow")!="payment_account_edit": return
+    if message.text and message.text.startswith("/"):
+        _pending.pop(uid,None); _send(bot,message.chat.id,M.CANCELLED,kb.main_menu()); return
+    p["account_number"]=(message.text or "").strip()
+    prompt=bot.send_message(message.chat.id,M.PAYCFG_ASK_INSTRUCTIONS,parse_mode="HTML")
+    bot.register_next_step_handler(prompt,_step_payment_account_instructions,bot)
+
+
+def _step_payment_account_instructions(message: telebot.types.Message, bot: telebot.TeleBot):
+    uid=message.from_user.id
+    p=_pending.pop(uid,None)
+    if not _is_primary_admin(uid) or not p or p.get("flow")!="payment_account_edit": return
+    if message.text and message.text.startswith("/"):
+        _send(bot,message.chat.id,M.CANCELLED,kb.main_menu()); return
+    method=p["method"]
+    ps.save_payment_method(method,p.get("account_name",""),p.get("account_number",""),(message.text or "").strip())
+    _send(bot,message.chat.id,M.PAYCFG_SAVED.format(method=html.escape(method)),
+        kb.payment_method_admin_actions(method,bool(ps.get_payment_method(method)["is_active"])))
+
+
+def _step_payment_account_qr(message: telebot.types.Message, bot: telebot.TeleBot):
+    uid=message.from_user.id
+    p=_pending.pop(uid,None)
+    if not _is_primary_admin(uid) or not p or p.get("flow")!="payment_account_qr": return
+    method=p["method"]
+    if message.photo:
+        qr_id=message.photo[-1].file_id
+    elif (message.text or "").strip()=="-":
+        qr_id=None
+    elif message.text and message.text.startswith("/"):
+        _send(bot,message.chat.id,M.CANCELLED,kb.main_menu()); return
+    else:
+        _pending[uid]=p
+        prompt=bot.send_message(message.chat.id,M.PAYCFG_ASK_QR.format(method=html.escape(method)),parse_mode="HTML")
+        bot.register_next_step_handler(prompt,_step_payment_account_qr,bot)
+        return
+    ps.set_payment_qr(method,qr_id)
+    _send(bot,message.chat.id,M.PAYCFG_QR_SAVED.format(method=html.escape(method)),
+        kb.payment_method_admin_actions(method,bool(ps.get_payment_method(method)["is_active"])))
+
+
 def register(bot: telebot.TeleBot):
     bot.message_handler(commands=["start"])(
         lambda msg: handle_start(bot, msg)
@@ -1978,3 +2121,4 @@ def register(bot: telebot.TeleBot):
     bot.callback_query_handler(func=lambda c: True)(
         lambda call: handle_callback(bot, call)
     )
+    bot.message_handler(content_types=["photo","text"],func=lambda msg: not _is_admin(msg.from_user.id) and ps.get_waiting_order(msg.from_user.id) is not None)(lambda msg: handle_customer_payment_proof(bot,msg))

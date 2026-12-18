@@ -36,6 +36,9 @@ After the reviewed changes have been approved and merged, clone the approved rel
 
 ```bash
 cp .env.example .env
+# Generate a new stable secret only for a brand-new database:
+openssl rand -hex 32
+# Paste the generated value into ENCRYPTION_KEY in .env, then:
 chmod 600 .env
 sudo chown -R 10001:10001 data
 sudo chmod 700 data

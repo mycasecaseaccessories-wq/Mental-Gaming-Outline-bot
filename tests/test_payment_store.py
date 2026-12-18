@@ -58,7 +58,7 @@ class PaymentOrderTests(unittest.TestCase):
         self.assertEqual(len(active), 1)
         self.assertEqual(active[0]["account_name"], "Shop Name")
         self.assertEqual(active[0]["qr_file_id"], "telegram-file-id")
-        self.assertFalse(payments.toggle_payment_method("KBZPay") is None)
+        self.assertFalse(payments.toggle_payment_method("KBZPay"))
         self.assertEqual(len(payments.list_payment_methods(active_only=True)), 0)
 
 

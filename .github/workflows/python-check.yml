@@ -18,7 +18,7 @@ jobs:
       - name: Validate deployment shell scripts
         run: bash -n scripts/*.sh
       - name: Compile Python sources
-        run: python -m compileall -q bot
+        run: python -m compileall -q bot scripts tests
       - name: Run unit tests
         env:
           ENCRYPTION_KEY: ci-only-not-a-production-secret

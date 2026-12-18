@@ -11,6 +11,7 @@ from flask import Flask, abort, request
 
 import database as db
 import handlers
+import payment_store as ps
 import messages as M
 import scheduler as sched
 import settings_store as ss
@@ -294,6 +295,7 @@ def main():
 
     logger.info("Initializing database…")
     db.init_db()
+    ps.init_db()
 
     logger.info(f"Starting bot for admin: {ADMIN_USER_ID}")
     bot = telebot.TeleBot(BOT_TOKEN, parse_mode=None)

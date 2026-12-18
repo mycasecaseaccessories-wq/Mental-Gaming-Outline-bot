@@ -17,6 +17,14 @@ def init_db():
         updated_at TEXT NOT NULL DEFAULT(datetime('now')))""")
         c.execute("CREATE INDEX IF NOT EXISTS idx_payment_orders_user_status ON payment_orders(tg_user_id,status)")
         c.execute("CREATE INDEX IF NOT EXISTS idx_payment_orders_status_created ON payment_orders(status,created_at)")
+        c.execute("""CREATE TABLE IF NOT EXISTS payment_methods(
+            method TEXT PRIMARY KEY, account_name TEXT NOT NULL DEFAULT '',
+            account_number TEXT NOT NULL DEFAULT '', instructions TEXT NOT NULL DEFAULT '',
+            qr_file_id TEXT, is_active INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT(datetime('now')))""")
+        for method in PAYMENT_METHODS:
+            c.execute("INSERT OR IGNORE INTO payment_methods(method) VALUES(?)",(method,))
+
 def create_order(tg_user_id,package_id,package_name,amount,currency,duration_days,data_limit_gb,server_id):
     with _conn() as c:
         x=c.execute("""INSERT INTO payment_orders(tg_user_id,package_id,package_name,amount,currency,duration_days,data_limit_gb,server_id)
@@ -51,3 +59,32 @@ def cancel_order(order_id,uid):
         x=c.execute("""UPDATE payment_orders SET status='cancelled',updated_at=datetime('now')
         WHERE id=? AND tg_user_id=? AND status IN('awaiting_method','awaiting_receipt')""",(order_id,uid))
         return x.rowcount==1
+
+
+def list_payment_methods(active_only=False):
+    query="SELECT * FROM payment_methods"
+    if active_only: query += " WHERE is_active=1"
+    with _conn() as c: return c.execute(query+" ORDER BY CASE method WHEN 'KBZPay' THEN 1 WHEN 'WavePay' THEN 2 WHEN 'AYA Pay' THEN 3 ELSE 4 END").fetchall()
+
+def get_payment_method(method):
+    with _conn() as c: return c.execute("SELECT * FROM payment_methods WHERE method=?",(method,)).fetchone()
+
+def save_payment_method(method,account_name,account_number,instructions):
+    if method not in PAYMENT_METHODS: return False
+    with _conn() as c:
+        c.execute("""UPDATE payment_methods SET account_name=?,account_number=?,instructions=?,updated_at=datetime('now')
+        WHERE method=?""",(account_name[:120],account_number[:120],instructions[:500],method))
+        return True
+
+def set_payment_qr(method,qr_file_id):
+    if method not in PAYMENT_METHODS:return False
+    with _conn() as c:
+        c.execute("UPDATE payment_methods SET qr_file_id=?,updated_at=datetime('now') WHERE method=?",(qr_file_id,method))
+        return True
+
+def toggle_payment_method(method):
+    if method not in PAYMENT_METHODS:return None
+    with _conn() as c:
+        c.execute("UPDATE payment_methods SET is_active=1-is_active,updated_at=datetime('now') WHERE method=?",(method,))
+        row=c.execute("SELECT is_active FROM payment_methods WHERE method=?",(method,)).fetchone()
+        return bool(row["is_active"]) if row else None

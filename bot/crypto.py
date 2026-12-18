@@ -20,10 +20,19 @@ _PREFIX = "enc::"
 
 
 def _derive_key() -> bytes:
-    secret = os.environ.get("ENCRYPTION_KEY") or os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    encryption_key = os.environ.get("ENCRYPTION_KEY")
+    secret = encryption_key or os.environ.get("TELEGRAM_BOT_TOKEN", "")
     if not secret:
-        logger.warning("No ENCRYPTION_KEY/TELEGRAM_BOT_TOKEN set — using insecure fallback key.")
-        secret = "outline-bot-insecure-default"
+        raise RuntimeError(
+            "Set ENCRYPTION_KEY (recommended) or TELEGRAM_BOT_TOKEN before startup; "
+            "refusing to use a public fallback encryption key."
+        )
+    if not encryption_key:
+        logger.warning(
+            "ENCRYPTION_KEY is not set; deriving the database encryption key from "
+            "TELEGRAM_BOT_TOKEN for backward compatibility. Set a stable ENCRYPTION_KEY "
+            "only after planning a safe migration of existing encrypted records."
+        )
     digest = hashlib.sha256(secret.encode("utf-8")).digest()
     return base64.urlsafe_b64encode(digest)
 

@@ -100,9 +100,9 @@ MY: dict[str, str] = {
 
 
     "BTN_PAYMENT_SETTINGS": "💳 Payment Accounts",
-    "PAYCFG_MENU_TEXT": "💳 <b>Payment Account Management</b>\\n\\nPayment Method တစ်ခုကို ရွေးပြီး Account အချက်အလက်၊ QR Code နဲ့ Active Status ကို စီမံပါ။",
-    "PAYCFG_METHOD_TEXT": "💳 <b>{method}</b>\\nStatus: {status}\\nAccount Name: {account_name}\\nAccount Number: <code>{account_number}</code>\\nInstructions: {instructions}\\nQR: {qr_status}",
-    "PAYCFG_ASK_NAME": "✏️ {method} အတွက် Account Name ကို ပို့ပါ။\\nလက်ရှိတန်ဖိုးကို မပြောင်းလိုပါက /cancel လုပ်ပြီး ပြန်ဝင်ပါ။",
+    "PAYCFG_MENU_TEXT": "💳 <b>Payment Account Management</b>\n\nPayment Method တစ်ခုကို ရွေးပြီး Account အချက်အလက်၊ QR Code နဲ့ Active Status ကို စီမံပါ။",
+    "PAYCFG_METHOD_TEXT": "💳 <b>{method}</b>\nStatus: {status}\nAccount Name: {account_name}\nAccount Number: <code>{account_number}</code>\nInstructions: {instructions}\nQR: {qr_status}",
+    "PAYCFG_ASK_NAME": "✏️ {method} အတွက် Account Name ကို ပို့ပါ။\nလက်ရှိတန်ဖိုးကို မပြောင်းလိုပါက /cancel လုပ်ပြီး ပြန်ဝင်ပါ။",
     "PAYCFG_ASK_NUMBER": "📱 Account Phone / Number ကို ပို့ပါ။",
     "PAYCFG_ASK_INSTRUCTIONS": "📝 Customer ကိုပြမည့် Payment Instructions ကို ပို့ပါ။",
     "PAYCFG_SAVED": "✅ {method} Account အချက်အလက် သိမ်းဆည်းပြီးပါပြီ။",
@@ -605,8 +605,8 @@ EN: dict[str, str] = {
 
 
     "BTN_PAYMENT_SETTINGS": "💳 Payment Accounts",
-    "PAYCFG_MENU_TEXT": "💳 <b>Payment Account Management</b>\\n\\nChoose a payment method to manage its account details, QR code and active status.",
-    "PAYCFG_METHOD_TEXT": "💳 <b>{method}</b>\\nStatus: {status}\\nAccount Name: {account_name}\\nAccount Number: <code>{account_number}</code>\\nInstructions: {instructions}\\nQR: {qr_status}",
+    "PAYCFG_MENU_TEXT": "💳 <b>Payment Account Management</b>\n\nChoose a payment method to manage its account details, QR code and active status.",
+    "PAYCFG_METHOD_TEXT": "💳 <b>{method}</b>\nStatus: {status}\nAccount Name: {account_name}\nAccount Number: <code>{account_number}</code>\nInstructions: {instructions}\nQR: {qr_status}",
     "PAYCFG_ASK_NAME": "✏️ Send the account name for {method}.",
     "PAYCFG_ASK_NUMBER": "📱 Send the account phone / number.",
     "PAYCFG_ASK_INSTRUCTIONS": "📝 Send the payment instructions customers should see.",

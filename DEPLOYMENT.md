@@ -12,12 +12,15 @@ credentials, Outline API URLs, or certificates.
 
 ### Encryption-key migration warning
 
-Older installations derive the Fernet key from `TELEGRAM_BOT_TOKEN` when
-`ENCRYPTION_KEY` is absent. Setting a different `ENCRYPTION_KEY` on an existing
-database makes previously encrypted server credentials unreadable. Back up the
-database and perform a controlled decrypt/re-encrypt migration before changing
-keys. For a brand-new installation, set a long random `ENCRYPTION_KEY` before
-the first startup and store it securely. Do not rotate it without a migration.
+New records are encrypted with the required `ENCRYPTION_KEY`. Older databases
+may contain values encrypted with the old `TELEGRAM_BOT_TOKEN` fallback or a
+previous dedicated key. For an existing database, set `LEGACY_ENCRYPTION_KEY`
+to the exact old encryption secret while setting the new `ENCRYPTION_KEY`.
+If the old release had no dedicated key, the legacy secret is the exact old
+`TELEGRAM_BOT_TOKEN`. Keep both keys until every old record has been migrated
+and a restore test has passed. Never guess, rotate, or discard either key.
+For a brand-new database, generate a random `ENCRYPTION_KEY` before first startup
+and leave `LEGACY_ENCRYPTION_KEY` blank.
 
 ## 2. Prepare the VPS
 
@@ -48,6 +51,25 @@ bash scripts/vps-preflight.sh
 ```
 
 The app port is bound to `127.0.0.1` only. Put Caddy/Nginx (or another TLS reverse proxy) in front of it and proxy to `127.0.0.1:5000`. Do not open port 5000 in the public firewall. The reverse proxy must preserve the original HTTPS host when generating customer share links.
+
+### SSH host-key trust
+
+SSH provisioning rejects unknown host keys. Before adding a VPS in the Telegram
+Admin Panel, obtain its SSH host-key fingerprint from the provider's trusted
+console/support and verify it out-of-band. Then add the host key to the persistent
+known_hosts file. Example for port 22:
+
+```bash
+sudo touch data/known_hosts
+sudo chown 10001:10001 data/known_hosts
+sudo chmod 600 data/known_hosts
+ssh-keyscan -H -p 22 YOUR_VPS_IP >> data/known_hosts
+ssh-keygen -lf data/known_hosts -E sha256
+```
+
+Compare the displayed fingerprint with the provider-verified fingerprint.
+Do not trust ssh-keyscan output by itself. For a custom SSH port, use the same
+port in both commands.
 
 ## 3. Build and start
 

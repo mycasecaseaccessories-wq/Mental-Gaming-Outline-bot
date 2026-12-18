@@ -12,3 +12,12 @@ SHARE_BASE_URL = os.environ.get(
     "SHARE_BASE_URL",
     f"https://{_replit_domain}" if _replit_domain else "",
 )
+
+KBZPAY_ACCOUNT_NAME=os.environ.get("KBZPAY_ACCOUNT_NAME","")
+KBZPAY_ACCOUNT_PHONE=os.environ.get("KBZPAY_ACCOUNT_PHONE","")
+WAVEPAY_ACCOUNT_NAME=os.environ.get("WAVEPAY_ACCOUNT_NAME","")
+WAVEPAY_ACCOUNT_PHONE=os.environ.get("WAVEPAY_ACCOUNT_PHONE","")
+AYAPAY_ACCOUNT_NAME=os.environ.get("AYAPAY_ACCOUNT_NAME","")
+AYAPAY_ACCOUNT_PHONE=os.environ.get("AYAPAY_ACCOUNT_PHONE","")
+MANUAL_ACCOUNT_NAME=os.environ.get("MANUAL_ACCOUNT_NAME","")
+MANUAL_ACCOUNT_PHONE=os.environ.get("MANUAL_ACCOUNT_PHONE","")
